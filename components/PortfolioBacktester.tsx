@@ -948,7 +948,8 @@ const PortfolioBacktester = () => {
    * On a phone, the first load also shows the copy saved on the phone last time while the download
    * runs ("Saved copy from ... · updating..."), then swaps in the fresh data and saves that for
    * next time. If the download fails, the saved copy stays on screen with the error above it.
-   * Desktop does exactly what it always did: wait for the download, then show it.
+   * Desktop waits for the first download, then shows it (it keeps no saved copy).
+   * On both, a refresh that fails leaves the data already on screen in place.
    */
   const loadDataFromSheet = async () => {
     setIsLoading(true);
@@ -995,29 +996,30 @@ const PortfolioBacktester = () => {
       if (phone) saveSheet(parsed); // in the background; nothing waits for it
     } catch (error) {
       console.error('Failed to load data:', error);
-      // Phones: no signal at all is not an error in the app, so it gets a calm grey "Offline"
-      // line instead of a red error (the status line turns red only when it says "Error"), and
-      // the data comes back by itself once the phone is online again (see the effect below).
-      // "No signal" = the phone says it's offline, or the sheet never answered at all (lib/fetchData.ts
+      // No signal at all is not an error in the app, so it gets a calm grey "Offline" line instead
+      // of a red error (the status line turns red only when it says "Error"), and the data comes
+      // back by itself once the device is online again (see the effect below). Phones and desktop.
+      // "No signal" = the device says it's offline, or the sheet never answered at all (lib/fetchData.ts
       // gives up with a SheetUnreachableError whose noAnswer is true, e.g. Wi-Fi connected but no
       // internet); anything else, e.g. Google answering with a server fault, is an error.
-      const offline = phone && (!navigator.onLine || error instanceof TypeError
-        || (error instanceof SheetUnreachableError && error.noAnswer));
+      const offline = !navigator.onLine || error instanceof TypeError
+        || (error instanceof SheetUnreachableError && error.noAnswer);
       if (savedShown) {
         // Keep the saved copy on screen rather than an empty page, and say plainly it is old
         setLoadingMessage(offline
           ? `Offline · saved copy from ${fmtStamp(savedShown.savedAt)}`
           : `Error updating, showing the copy saved ${fmtStamp(savedShown.savedAt)}`);
-      } else if (phone && assetData && lastFetchedAt) {
-        // Phone, pulled down to refresh with no signal: keep what's on screen (desktop still
-        // clears the page on a failed refresh, as it always has)
+      } else if (assetData && lastFetchedAt) {
+        // A refresh that failed (pulled down on a phone, or Refresh Data on desktop): keep what's
+        // on screen and say how old it is. (Desktop used to clear the page here, leaving only the
+        // error, e.g. on a laptop with no internet.)
         setLoadingMessage(offline
           ? `Offline · data from ${fmtStamp(lastFetchedAt)}`
           : `Error updating, showing data from ${fmtStamp(lastFetchedAt)}`);
       } else {
-        // (Phone with no signal and nothing to show yet, e.g. the very first opening: "Offline"
-        // too, so the data still arrives by itself once there is a signal. Pulling down can't be
-        // used then, as there is no page to pull.)
+        // (No signal and nothing to show yet, e.g. the very first opening: "Offline" too, so the
+        // data still arrives by itself once there is a signal. Pulling down can't be used then,
+        // as there is no page to pull.)
         setLoadingMessage(offline
           ? 'Offline · the data will load when there is a signal'
           : `Error: ${error instanceof Error ? error.message : 'Unknown error'}`);
@@ -1091,12 +1093,11 @@ const PortfolioBacktester = () => {
     };
   }, []);
 
-  // PHONES: BACK ONLINE = FRESH DATA. While the status line says "Offline", the moment the phone
-  // gets a signal again the data is fetched by itself, without having to pull the page down.
+  // BACK ONLINE = FRESH DATA. While the status line says "Offline", the moment the device gets a
+  // connection again the data is fetched by itself, without pulling down or pressing Refresh.
   const offlineRef = useRef(false);
   offlineRef.current = loadingMessage.startsWith('Offline');
   useEffect(() => {
-    if (!isPhoneScreen()) return;
     const onOnline = () => { if (offlineRef.current) pullRefreshRef.current(); };
     window.addEventListener('online', onOnline);
     return () => window.removeEventListener('online', onOnline);
