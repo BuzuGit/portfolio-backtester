@@ -199,7 +199,7 @@ Write-Ok "$owner/$repo  ($repoRoot)"
 # A failure stops the publish here, before any branch or commit exists. Repos without tests
 # skip this step.
 
-# Finds the Python a repo's tests run under. Mirrors find_python.bat in PriceTracker: bare
+# Finds the Python a repo's tests run under. Mirrors find_python.bat in MorningScript: bare
 # "python" on this machine is the Microsoft Store alias, not a Python, and conda's python.exe
 # cannot load its own OpenSSL DLLs unless its folders are on PATH - every https call then fails
 # with "unknown url type: https", which looks like a network fault and is not.
@@ -240,7 +240,7 @@ if ((Test-Path $pkgPath) -and (Get-Content $pkgPath -Raw | ConvertFrom-Json).scr
     if ($testFiles.Ok -and $testFiles.Out) { $testRuns += , @("node.exe", "--test", "--test-reporter=tap") }
 }
 # Python: each test_*.py in the repo root runs as a script, and a non-zero exit is a failure.
-# Not pytest: PriceTracker's tests return a count of failures rather than raising, so pytest
+# Not pytest: MorningScript's tests return a count of failures rather than raising, so pytest
 # would call every one of them a pass.
 $pyTests = Invoke-Git ls-files --cached --others --exclude-standard "test_*.py"
 if ($pyTests.Ok -and $pyTests.Out) {
