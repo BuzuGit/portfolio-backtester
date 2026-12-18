@@ -7,7 +7,7 @@
   runs inside one script, which means ONE permission prompt instead of one per command, and
   none of the credential boilerplate gets retyped each time.
 
-  Works in any of the repos under C:\Dev\Claude (portfolio-backtester, cash-flows-tracker,
+  Works in any of the repos under C:\Dev\Claude (portfolio-backtester, cockpit,
   StooqAnalyzer). It reads the GitHub owner/repo from the git remote and asks GitHub what the
   default branch is, so it does not care that StooqAnalyzer uses "master" while the others
   use "main".
