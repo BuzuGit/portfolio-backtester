@@ -1335,7 +1335,7 @@ export default function PositionsTab({
         </span>
 
         {/* Clear all filters (the class / currency / account picked by clicking a row or slice in
-            the cards below) in one click, with the Cash Flows app's funnel-with-a-cross icon. Drawn
+            the cards below) in one click, with the Cockpit app's funnel-with-a-cross icon. Drawn
             like every other control in the app: the shared grey strip (SEG) holding one segBtn,
             as Group M&C is. Faded while no filter is on. Phones: there's no room for it beside
             Group M&C, so it only appears (on a line of its own) while a filter is on. */}
