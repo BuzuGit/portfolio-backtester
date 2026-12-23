@@ -12,7 +12,7 @@ import type { AssetLookup } from '@/lib/fetchData';
 import { formatPeriod } from '@/lib/backtest';
 import {
   COUNTRY_CURRENCIES, COUNTRY_NAMES, MARKETS_PERIODS, STATS_YEARS, colourCap, currencyBasketMove, formatFxRate, summariseMatrix,
-  type MarketRow, type MarketsCurrency, type MarketsPeriod, type ReturnMatrix, type ValueWorking,
+  type MarketRow, type MarketsCurrency, type MarketsPeriod, type MarketsView, type ReturnMatrix, type ValueWorking,
 } from '@/lib/markets';
 import { PhoneChoice, periodOptions } from '@/components/PhoneSheet';
 import {
@@ -29,7 +29,9 @@ export interface MarketsTabProps {
   activeMarketsCategory: string;
   marketsIsCountry: boolean;
   marketsMatrix: ReturnMatrix | null;
-  marketsView: 'returns' | 'stats'; setMarketsView: (v: 'returns' | 'stats') => void;
+  marketsView: MarketsView; setMarketsView: (v: MarketsView) => void;
+  // Offer the "vs World" view (Assets and Equities). marketsMatrix then already holds the gaps.
+  offerVsWorld?: boolean;
   marketsPeriod: MarketsPeriod; setMarketsPeriod: (p: MarketsPeriod) => void;
   marketsSavedPeriod: React.MutableRefObject<Record<'returns' | 'stats', MarketsPeriod>>;
   marketsCurrency: MarketsCurrency; setMarketsCurrency: (c: MarketsCurrency) => void;
@@ -49,12 +51,16 @@ export interface MarketsTabProps {
 }
 
 export default function MarketsTab({
-  assetLookup, getAssetCurrency, activeMarketsCategory, marketsIsCountry, marketsMatrix, marketsView, setMarketsView,
+  assetLookup, getAssetCurrency, activeMarketsCategory, marketsIsCountry, marketsMatrix, marketsView: chosenView, setMarketsView,
   marketsPeriod, setMarketsPeriod, marketsSavedPeriod, marketsCurrency, setMarketsCurrency, marketsCountry,
   setMarketsCountry, marketsTrendPeriod, setMarketsTrendPeriod, marketsChartRange, setMarketsChartRange,
   setActiveView, setMonthlySelectedTicker, setMonthlyDisplayCurrency, setSelectedAssetTickers,
-  setSelectedAssetClasses, setSelectedCurrencies, setSelectedAssetSubcategories, leadingFilter,
+  setSelectedAssetClasses, setSelectedCurrencies, setSelectedAssetSubcategories, leadingFilter, offerVsWorld = false,
 }: MarketsTabProps) {
+  // "vs World" chosen on Assets, then moved to a page without it (Macro, Country...): that page
+  // shows Returns, and the choice is still there when you go back
+  const marketsView: MarketsView = chosenView === 'vsWorld' && !offerVsWorld ? 'returns' : chosenView;
+  const isVsWorld = marketsView === 'vsWorld';
   const m = marketsMatrix;
   const allRows = m ? m.sections.flatMap(s => s.rows) : [];
 
@@ -98,7 +104,8 @@ export default function MarketsTab({
   const barGroup = (r: MarketRow): BarGroup =>
     (r.kind === 'rate' ? 'bp' : r.kind === 'cpi' ? 'cpi' : r.kind === 'cpiyoy' ? 'yoy' : 'pct');
   const barScale = (group: BarGroup) => {
-    const vals = allRows.filter(r => barGroup(r) === group)
+    // ("vs World": the MSCI World rows have no bar, so they don't stretch the scale either)
+    const vals = allRows.filter(r => barGroup(r) === group && !r.yardstick)
       .map(r => r.returns[marketsPeriod]).filter((v): v is number => v !== null);
     const lo = Math.min(0, ...vals), hi = Math.max(0, ...vals);
     const span = (hi - lo) || 1;
@@ -228,6 +235,16 @@ export default function MarketsTab({
         + `Start ${dayLabel(w.startDate)}: CPI ${w.start.result.toFixed(2)}\n`
         + `End ${dayLabel(w.endDate)} (last CPI print): CPI ${w.end.result.toFixed(2)}\n`
         + `Inflation = end ÷ start − 1 = ${fmtRet((w.end.result / w.start.result - 1) * 100)}%`;
+    }
+    // "vs World": both returns, over the same dates and in the same currency, and the gap
+    const c = r.vsWorld?.[p];
+    if (c && w) {
+      const pct = (x: number) => `${x >= 0 ? '+' : ''}${x.toFixed(2)}`;
+      return `${r.name} · ${p} vs MSCI World, both in ${c.currency}: ${pct(v)} pp\n`
+        + `${dayLabel(w.startDate)} – ${dayLabel(w.endDate)}\n`
+        + `${r.name}: ${fmtLevel(false, w.start.result)} → ${fmtLevel(false, w.end.result)} ${c.currency} = ${pct(c.asset)}%\n`
+        + `MSCI World: ${fmtLevel(false, c.worldStart)} → ${fmtLevel(false, c.worldEnd)} ${c.currency} = ${pct(c.world)}%\n`
+        + `Gap = ${pct(c.asset)} − (${pct(c.world)}) = ${pct(v)} pp`;
     }
     const ccy = viewCurrency === 'Native' ? `${r.priceCurrency} (own currency)` : viewCurrency;
     const head = `${r.name} · ${p} return${r.isFx ? '' : ` in ${ccy}`}: ${fmtRet(v)}%`;
@@ -494,12 +511,19 @@ export default function MarketsTab({
     );
   };
 
-  // Returns / Stats switch (the desktop buttons and the phone box both use it)
-  const switchMarketsView = (v: 'returns' | 'stats') => {
+  // The View choices (the desktop buttons and the phone box both use them)
+  const viewOptions: { value: MarketsView; label: string; hint: string }[] = [
+    { value: 'returns', label: 'Returns', hint: 'period returns' },
+    ...(offerVsWorld ? [{ value: 'vsWorld' as const, label: 'vs World', hint: 'ahead of or behind MSCI World' }] : []),
+    { value: 'stats', label: 'Stats', hint: 'CAGR, volatility, drawdowns' },
+  ];
+  const switchMarketsView = (v: MarketsView) => {
     if (v === marketsView) return;
+    // Returns and vs World are the same table read two ways, so they share one period
+    if (v !== 'stats' && marketsView !== 'stats') { setMarketsView(v); return; }
     // Park this view's period, restore the other view's (Stats starts on 5Y).
-    marketsSavedPeriod.current[marketsView] = marketsPeriod;
-    const next = marketsSavedPeriod.current[v];
+    marketsSavedPeriod.current[marketsView === 'stats' ? 'stats' : 'returns'] = marketsPeriod;
+    const next = marketsSavedPeriod.current[v === 'stats' ? 'stats' : 'returns'];
     setMarketsView(v);
     setMarketsPeriod(next);
     if (next === '1Y' || next === '3Y' || next === '5Y' || next === '10Y' || next === 'Max') setMarketsTrendPeriod(next);
@@ -539,12 +563,15 @@ export default function MarketsTab({
             }}
           />
           {!isMacroTable && (
-            <PhoneChoice
-              label="View"
-              options={[{ value: 'returns', label: 'Returns', hint: 'period returns' }, { value: 'stats', label: 'Stats', hint: 'CAGR, volatility, drawdowns' }]}
-              selected={marketsView}
-              onPick={v => switchMarketsView(v as 'returns' | 'stats')}
-            />
+            // (A little wider than the other two, so "vs World" isn't cut off. The 1.5 is a share of the room left after the other boxes' padding, so it comes out about 12px wider.)
+            <div className="flex min-w-0" style={{ flex: '1.5 1 0%' }}>
+              <PhoneChoice
+                label="View"
+                options={viewOptions}
+                selected={marketsView}
+                onPick={v => switchMarketsView(v as MarketsView)}
+              />
+            </div>
           )}
         </div>
         <div className={`flex items-center gap-1 ${PHONE_SCROLL_ROW} max-md:hidden`}>
@@ -590,7 +617,7 @@ export default function MarketsTab({
           <div className="flex items-center gap-1 max-md:hidden">
             <span className="text-xs text-gray-500 mr-1">View:</span>
             <span className={SEG}>
-            {([['returns', 'Returns'], ['stats', 'Stats']] as const).map(([v, label]) => (
+            {viewOptions.map(({ value: v, label }) => (
               <button
                 key={v}
                 onClick={() => switchMarketsView(v)}
@@ -613,6 +640,7 @@ export default function MarketsTab({
                 ? `${COUNTRY_NAMES[marketsCountry] ?? marketsCountry} · returns in ${marketsCountry} · rates in bp`
                 : <>{activeMarketsCategory} · {isMacroTable
                   ? 'rates: change in bp · inflation: cumulative %'
+                  : isVsWorld ? `return minus MSCI World's, in pp, both in ${marketsCurrency === 'Native' ? "the asset's own currency" : marketsCurrency}`
                   : `total return in ${marketsCurrency === 'Native' ? "each asset's own currency" : marketsCurrency}`}</>}
             </span>
           </div>
@@ -643,8 +671,8 @@ export default function MarketsTab({
             {!isMacroTable && <div className={`grid grid-cols-2 gap-2 mb-4 ${marketsIsCountry ? 'md:grid-cols-4' : 'md:grid-cols-[1.3fr_1.3fr_1fr_1fr]'}`}>
               {kpiTiles([
                 ...(marketsIsCountry ? [] : [
-                  { label: `Leader · ${marketsPeriod}`, value: summary?.leader ? fmtRet(summary.leader.value) : '–', name: summary?.leader?.name ?? '', sub: '', cls: 'text-green-700' },
-                  { label: `Laggard · ${marketsPeriod}`, value: summary?.laggard ? fmtRet(summary.laggard.value) : '–', name: summary?.laggard?.name ?? '', sub: '', cls: 'text-red-700' },
+                  { label: `Leader · ${marketsPeriod}${isVsWorld ? ' vs World' : ''}`, value: summary?.leader ? fmtRet(summary.leader.value) : '–', name: summary?.leader?.name ?? '', sub: '', cls: 'text-green-700' },
+                  { label: `Laggard · ${marketsPeriod}${isVsWorld ? ' vs World' : ''}`, value: summary?.laggard ? fmtRet(summary.laggard.value) : '–', name: summary?.laggard?.name ?? '', sub: '', cls: 'text-red-700' },
                 ]),
                 ...(marketsIsCountry ? [
                   // Country page: the currency against an equal-weighted basket of the others.
@@ -720,7 +748,7 @@ export default function MarketsTab({
                     };
                   })(),
                 ] : [
-                  { label: `Positive · ${marketsPeriod}`, value: summary ? `${summary.positive}/${summary.total}` : '–', name: '', sub: 'assets above 0', cls: 'text-gray-800' },
+                  { label: isVsWorld ? `Beat World · ${marketsPeriod}` : `Positive · ${marketsPeriod}`, value: summary ? `${summary.positive}/${summary.total}` : '–', name: '', sub: isVsWorld ? 'assets ahead of it' : 'assets above 0', cls: 'text-gray-800' },
                   { label: 'Trend · 10M SMA', value: summary ? `${summary.buy}/${summary.signalTotal}` : '–', name: '', sub: 'on BUY signal', cls: 'text-gray-800' },
                 ]),
               ]).map(t => (
@@ -794,7 +822,7 @@ export default function MarketsTab({
                         {/* periods, the trend line and the last columns are "max-md:hidden". */}
                         <th className="text-left font-medium px-3 py-2 max-md:hidden">
                           <div className="w-[200px]"><span className="text-gray-800 font-semibold">{
-                            s.rows.every(r => r.kind === 'cpiyoy')
+                            isVsWorld ? `${marketsPeriod} vs World, pp` : s.rows.every(r => r.kind === 'cpiyoy')
                               ? (marketsPeriod === 'YTD' ? 'Now vs Dec' : marketsPeriod === 'Max' ? 'Now vs start' : `Now vs ${marketsPeriod} ago`)
                               : marketsPeriod === 'Max' ? (isMacroSection(s.rows) ? 'Change since start' : 'Return since start') : `${marketsPeriod} ${isMacroSection(s.rows) ? 'change' : 'return'}`
                           }</span></div>
@@ -809,7 +837,7 @@ export default function MarketsTab({
                             </span>
                           </th>
                         ))}
-                        <th className="text-left font-medium px-2 py-2 whitespace-nowrap max-md:hidden">{marketsTrendPeriod === 'Max' ? 'Full' : marketsTrendPeriod} trend</th>
+                        <th className="text-left font-medium px-2 py-2 whitespace-nowrap max-md:hidden" title={isVsWorld ? 'Asset ÷ MSCI World: a rising line means the asset is beating it' : undefined}>{marketsTrendPeriod === 'Max' ? 'Full' : marketsTrendPeriod} {isVsWorld ? 'vs World' : 'trend'}</th>
                         {isMacroSection(s.rows) ? (
                           <>
                             <th className="text-right font-medium px-2 py-2 cursor-help" title="Latest rate, or latest year-on-year inflation">Value</th>
@@ -832,7 +860,7 @@ export default function MarketsTab({
                         const barColour = fv !== null && (fv >= 0) !== macro ? BAR_UP : BAR_DOWN;
                         const stale = !!r.priceDate && r.priceDate.slice(0, 7) !== m.endDate.slice(0, 7);
                         return (
-                          <tr key={r.ticker} className="border-b border-gray-100 hover:bg-gray-50">
+                          <tr key={r.ticker} className={`border-b border-gray-100 hover:bg-gray-50 ${r.yardstick ? 'bg-gray-50 font-semibold' : ''}`}>
                             {/* 10-month SMA signal, first in price/asset sections — same rule and colours
                                 as the Monthly tab. Hidden on phones, where the name stays first. */}
                             {!isMacroSection(s.rows) && (() => {
@@ -901,7 +929,8 @@ export default function MarketsTab({
                                     {verdict}{!flat && <>{' '}<span className="tabular-nums ml-1">{diff > 0 ? '+' : '−'}{Math.abs(diff).toFixed(1)} pp</span></>}
                                   </div>
                                 );
-                              })() : fv === null ? <span className="text-gray-300 text-xs">–</span> : (
+                              })() : r.yardstick ? <span className="text-xs font-normal text-gray-500">own return, for reference</span>
+                              : fv === null ? <span className="text-gray-300 text-xs">–</span> : (
                                 <div className="relative h-4 mx-10">
                                   <div className="absolute top-0 bottom-0 w-px bg-gray-300" style={{ left: `${zeroPct}%` }} />
                                   <div
@@ -922,6 +951,10 @@ export default function MarketsTab({
                               // Phones: only the selected period's cell (see the header row)
                               const phoneHide = p === marketsPeriod ? '' : 'max-md:hidden';
                               if (v === null) return <td key={p} className={`px-0.5 py-0.5 text-center text-xs text-gray-300 ${phoneHide}`}>–</td>;
+                              // "vs World": MSCI World's own returns, uncoloured: they are the reference, not a gap
+                              if (r.yardstick) return (
+                                <td key={p} className={`px-1 py-0.5 text-center text-xs tabular-nums text-gray-700 cursor-help ${phoneHide}`} title={returnTooltip(r, p, v)}>{fmtCell(r, v)}</td>
+                              );
                               // Rate rows use the bp scale; Macro rows flip the colour (up = red).
                               const cap = r.kind === 'cpiyoy' ? yoyCap
                                 : r.kind === 'rate' ? m.colourCapsBp[p] : r.kind === 'cpi' ? m.colourCapsCpi[p] : m.colourCaps[p];
@@ -1007,7 +1040,19 @@ export default function MarketsTab({
               against the {basket?.parts.length ?? 'other'} currencies in the FX section (equal weights; + = {marketsCountry} appreciated)
             </p>
             )}
-            {hasPriceRows && (
+            {isVsWorld && (
+            <p className="text-[11px] text-gray-500 mt-3">
+              vs World: the asset&apos;s total return minus MSCI World&apos;s (IWDA) over the same dates, in percentage
+              points; + = ahead of World · {marketsCurrency === 'Native'
+                ? <>both in the asset&apos;s own currency, so a zloty asset is compared with World in zloty (the World row
+                  itself shows its dollar returns)</>
+                : <>both in {marketsCurrency}</>} · Max compares them over the asset&apos;s own history, so World&apos;s
+              figure there differs from row to row (hover a cell to see it) · trend = asset ÷ World, rising = beating it ·
+              3Y/5Y/10Y/Max are gaps between cumulative (c) returns, not annualised · colour scaled within each column ·
+              Price, Curr DD and Signal are the asset&apos;s own, as in Returns · currency pairs are not compared · – = not enough history
+            </p>
+            )}
+            {hasPriceRows && !isVsWorld && (
             <p className="text-[11px] text-gray-500 mt-3">
               {viewCurrency === 'Native'
                 ? <>Total return (adjusted-close prices) in each asset&apos;s own currency, no FX conversion · </>

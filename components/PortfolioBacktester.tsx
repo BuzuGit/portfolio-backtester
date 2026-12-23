@@ -42,7 +42,7 @@ import { isPhoneScreen, readSavedSheet, saveSheet } from '@/lib/savedSheet';
 import { BottomSheet, PhoneCheckSheet, PhoneSelectSheets } from '@/components/PhoneSheet';
 import { buildPositions, toTransactionRows, toClosedPositionRows, closedTickersFrom, PositionsModel } from '@/lib/positions';
 import { buildCashAccounts, selectVisibleCash, CashAccountBalance } from '@/lib/cash';
-import { buildReturnMatrix, buildCountryMatrix, buildHoldingsMatrix, snapshotCategories, MARKETS_COUNTRY, MarketsCurrency, MarketsPeriod } from '@/lib/markets';
+import { buildReturnMatrix, buildCountryMatrix, buildHoldingsMatrix, versusWorld, snapshotCategories, MARKETS_COUNTRY, MarketsCurrency, MarketsPeriod, MarketsView } from '@/lib/markets';
 import { buildHoldings, portfolioClassOf, MARKETS_HOLDINGS, HoldingsCurrency } from '@/lib/holdings';
 // The one place CAGR / volatility / Sharpe / drawdown are defined, so every tab agrees.
 // Sharpe is imported as `sharpeFor` because many functions here already have a local `sharpeRatio`.
@@ -409,8 +409,9 @@ const PortfolioBacktester = () => {
   // shorter periods (YTD/1M/3M/6M) are too short for a trend, so they leave it where it was.
   const [marketsTrendPeriod, setMarketsTrendPeriod] = useState<'1Y' | '3Y' | '5Y' | '10Y' | 'Max'>('5Y');
   // Markets "Returns" (period returns, the default) or "Stats" (CAGR, Vol, Sharpe, drawdowns and
-  // stress-year returns for the selected period) for the asset sections.
-  const [marketsView, setMarketsView] = useState<'returns' | 'stats'>('returns');
+  // stress-year returns for the selected period) for the asset sections. Assets and Equities also
+  // have "vsWorld": the returns as a gap to MSCI World.
+  const [marketsView, setMarketsView] = useState<MarketsView>('returns');
   // How much history the Macro / Country rate & inflation charts show (shared by all of them).
   const [marketsChartRange, setMarketsChartRange] = useState<'1Y' | '3Y' | '5Y' | '10Y' | 'Max'>('Max');
   // Each view remembers its own period: Stats opens on 5Y (a year or more is what its CAGR / Vol /
@@ -698,7 +699,8 @@ const PortfolioBacktester = () => {
           setMarketsView(saved.marketsView);
           setMarketsPeriod(saved.marketsPeriod);
           // Markets parks each view's period here when you switch view, so keep it in step
-          marketsSavedPeriod.current[saved.marketsView as 'returns' | 'stats'] = saved.marketsPeriod;
+          // ("vs World" shares the Returns period)
+          marketsSavedPeriod.current[saved.marketsView === 'stats' ? 'stats' : 'returns'] = saved.marketsPeriod;
         }
         if (saved.marketsTrendPeriod) setMarketsTrendPeriod(saved.marketsTrendPeriod);
         if (saved.bestToWorstLayout) setBestToWorstLayout(saved.bestToWorstLayout);
@@ -2167,6 +2169,14 @@ const PortfolioBacktester = () => {
       : buildReturnMatrix(assetData, assetLookup, marketsCurrency, activeMarketsCategory, edoReanchor)),
     [assetData, assetLookup, marketsCurrency, activeMarketsCategory, marketsIsCountry, marketsIsHoldings, marketsIsEdo, marketsCountry, edoReanchor],
   );
+  // The "vs World" view of the two pages that compare investments: every return as a gap to MSCI World
+  const offerVsWorld = ['assets', 'equities'].includes(activeMarketsCategory.toLowerCase());
+  const vsWorldMatrix = useMemo(
+    () => (offerVsWorld && marketsView === 'vsWorld'
+      ? versusWorld(marketsMatrix, assetData, assetLookup, marketsCurrency)
+      : null),
+    [offerVsWorld, marketsView, marketsMatrix, assetData, assetLookup, marketsCurrency],
+  );
   // Markets "Holdings" page: open positions + cash in one currency. Only worked out while that
   // page is on screen; the arithmetic is in lib/holdings.ts.
   const holdingsModel = useMemo(
@@ -2952,7 +2962,8 @@ const PortfolioBacktester = () => {
           {isConnected && assetData && activeView === 'markets' && !marketsIsHoldings && !marketsIsEdo && (
             <MarketsTab
               assetLookup={assetLookup} getAssetCurrency={getAssetCurrency}
-              activeMarketsCategory={activeMarketsCategory} marketsIsCountry={marketsIsCountry} marketsMatrix={marketsMatrix}
+              activeMarketsCategory={activeMarketsCategory} marketsIsCountry={marketsIsCountry}
+              offerVsWorld={offerVsWorld} marketsMatrix={offerVsWorld && marketsView === 'vsWorld' ? vsWorldMatrix : marketsMatrix}
               marketsView={marketsView} setMarketsView={setMarketsView}
               marketsPeriod={marketsPeriod} setMarketsPeriod={setMarketsPeriod} marketsSavedPeriod={marketsSavedPeriod}
               marketsCurrency={marketsCurrency} setMarketsCurrency={setMarketsCurrency}

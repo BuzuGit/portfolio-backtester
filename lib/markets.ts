@@ -31,13 +31,15 @@
 */
 
 import type { AssetRow, AssetLookup } from './fetchData';
-import { isAnnualisable } from './stats';
+import { isAnnualisable } from './stats.ts';
 
 // 'Native' = no conversion: each asset's returns stay in its own currency (S&P 500 in USD,
 // WIG20 in PLN...), i.e. what a local investor in that asset experienced.
 // GBP and JPY are only offered as Country pages (the Currency buttons elsewhere stay at five),
 // but the conversion works for any currency with an xxxPLN column in the sheet.
 export type MarketsCurrency = 'Native' | 'PLN' | 'USD' | 'EUR' | 'CHF' | 'SGD' | 'GBP' | 'JPY';
+// The View switch: period returns, the same as a gap to MSCI World (Assets and Equities), or statistics
+export type MarketsView = 'returns' | 'vsWorld' | 'stats';
 export type MarketsPeriod = 'YTD' | '1M' | '3M' | '6M' | '1Y' | '3Y' | '5Y' | '10Y' | 'Max';
 
 // The period buttons, in the order the user asked for them. "Max" = each row's whole history,
@@ -148,6 +150,15 @@ export interface PeriodWorking {
   end: ValueWorking;
 }
 
+/** One "vs World" cell: the asset's and MSCI World's returns over the same dates, in one currency. */
+export interface WorldComparison {
+  asset: number;            // percent
+  world: number;            // percent
+  currency: string;         // the currency both are measured in
+  worldStart: number;       // MSCI World's price in that currency at the window's start...
+  worldEnd: number;         // ...and end
+}
+
 // What a row measures, which decides how its numbers are built and shown:
 //   asset — a price; returns are % changes, convertible between currencies
 //   fx    — an exchange rate shown as BASE/OTHER
@@ -189,6 +200,10 @@ export interface MarketRow {
   // Macro rows only: the dated history of the shown number (the rate, or YoY inflation), oldest
   // first, for the Macro / Country charts. Inflation ends at the last real CPI print.
   history?: { date: string; v: number }[];
+  // "vs World" view only (see versusWorld): `returns` then holds the GAP to MSCI World in percentage
+  // points, and this holds the two returns behind each gap, for the tooltip.
+  vsWorld?: Record<MarketsPeriod, WorldComparison | null>;
+  yardstick?: boolean;      // the MSCI World row itself, which keeps its own returns
 }
 
 export interface MarketSection {
@@ -757,6 +772,77 @@ export const buildHoldingsMatrix = (
   return finishMatrix(placed, endDate);
 };
 
+// The yardstick of the "vs World" view: MSCI World (the IWDA fund)
+export const WORLD_TICKER = 'IWDA';
+
+/**
+ * The "vs World" view: the same table, but every figure is how far the asset is ahead of (+) or
+ * behind (-) MSCI World, in percentage points: asset's return minus World's return.
+ *
+ * LIKE FOR LIKE, in two ways:
+ *  - Same dates. World is measured over exactly the row's own window. This matters most for "Max",
+ *    where each asset's history starts in a different year.
+ *  - Same currency. With a currency chosen, both are in it. On "Native", World is converted into
+ *    the asset's own currency: WIG20 in zloty is compared with World in zloty, i.e. what a Polish
+ *    investor would have got from each. (Zloty return minus dollar return would mix in USD/PLN.)
+ *
+ * The trend line becomes asset ÷ World, so a rising line means it is beating World. MSCI World
+ * opens every section with its own returns, as the reference. Exchange rates and macro rows are
+ * left out: they are not investments that can be ahead of or behind the world's shares.
+ * Returns null if the sheet has no MSCI World.
+ */
+export const versusWorld = (
+  matrix: ReturnMatrix | null,
+  data: AssetRow[] | null,
+  lookup: AssetLookup[],
+  currency: MarketsCurrency,
+): ReturnMatrix | null => {
+  const worldAsset = lookup.find(a => a.ticker === WORLD_TICKER);
+  if (!matrix || !data || data.length === 0 || !worldAsset) return null;
+  const { rows, indexByMonth } = prepareRows(data);
+  const worldRow = buildPriceRow(worldAsset, currency, rows, indexByMonth, new Set());
+  if (!worldRow) return null;
+  const yardstick: MarketRow = { ...worldRow, yardstick: true };
+  const rowByDate = new Map(rows.map(r => [String(r.date), r]));
+  const worldCcy = worldAsset.currency || 'USD';
+
+  const compare = (r: MarketRow): MarketRow => {
+    const target = (currency === 'Native' ? r.priceCurrency : currency) as MarketsCurrency;
+    const worldAt = (row: AssetRow | undefined) => (row ? convertedPrice(row, WORLD_TICKER, worldCcy, target) : null);
+    const returns = {} as Record<MarketsPeriod, number | null>;
+    const vsWorld = {} as Record<MarketsPeriod, WorldComparison | null>;
+    MARKETS_PERIODS.forEach(p => {
+      const asset = r.returns[p], w = r.working[p];
+      const worldStart = w ? worldAt(rowByDate.get(w.startDate)) : null;
+      const worldEnd = w ? worldAt(rowByDate.get(w.endDate)) : null;
+      if (asset === null || worldStart === null || worldEnd === null) { returns[p] = null; vsWorld[p] = null; return; }
+      const world = (worldEnd / worldStart - 1) * 100;
+      returns[p] = asset - world;
+      vsWorld[p] = { asset, world, currency: target, worldStart, worldEnd };
+    });
+    const spark: number[] = [];
+    rows.forEach(row => {
+      if (String(row.date) > r.priceDate) return;
+      const a = convertedPrice(row, r.ticker, r.priceCurrency, target), w = worldAt(row);
+      if (a !== null && w !== null) spark.push(a / w);
+    });
+    return { ...r, returns, vsWorld, spark };
+  };
+
+  const sections = matrix.sections
+    .map(s => ({ name: s.name, rows: s.rows.filter(r => r.kind === 'asset' && r.ticker !== WORLD_TICKER).map(compare) }))
+    .filter(s => s.rows.length > 0)
+    .map(s => ({ name: s.name, rows: [yardstick, ...s.rows] }));
+
+  // The gaps get their own colour scale per column (same outlier-proof rule as the returns)
+  const compared = sections.flatMap(s => s.rows).filter(r => !r.yardstick);
+  const colourCaps = {} as Record<MarketsPeriod, number>;
+  MARKETS_PERIODS.forEach(p => {
+    colourCaps[p] = colourCap(compared.map(r => r.returns[p]).filter((v): v is number => v !== null));
+  });
+  return { ...matrix, sections, colourCaps };
+};
+
 // The Markets section name for the Country page (listed last in the left panel), and the
 // countries it can show — every currency the sheet has an xxxPLN rate for, plus PLN itself.
 export const MARKETS_COUNTRY = 'Country';
@@ -872,7 +958,8 @@ export interface MatrixSummary {
 
 /** The tiles above the table, for one period. */
 export const summariseMatrix = (matrix: ReturnMatrix, period: MarketsPeriod): MatrixSummary => {
-  const rows = matrix.sections.flatMap(s => s.rows);
+  // ("vs World": the MSCI World rows are the yardstick, not one of the assets being ranked)
+  const rows = matrix.sections.flatMap(s => s.rows).filter(r => !r.yardstick);
   const withSignal = rows.filter(r => r.signal !== null);
   const buy = withSignal.filter(r => r.signal === 'BUY').length;
   const signalTotal = withSignal.length;
