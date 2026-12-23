@@ -790,12 +790,18 @@ export const WORLD_TICKER = 'IWDA';
  * opens every section with its own returns, as the reference. Exchange rates and macro rows are
  * left out: they are not investments that can be ahead of or behind the world's shares.
  * Returns null if the sheet has no MSCI World.
+ *
+ * `trendPeriod` and `reanchor` are for EDO, which has no single price history (see Reanchor): its
+ * trend line must follow the bond bought at the START of the trend's window, as its gap figures do.
+ * Otherwise the line could rise while the gap for the same years is negative.
  */
 export const versusWorld = (
   matrix: ReturnMatrix | null,
   data: AssetRow[] | null,
   lookup: AssetLookup[],
   currency: MarketsCurrency,
+  trendPeriod: MarketsPeriod = 'Max',
+  reanchor?: Reanchor,
 ): ReturnMatrix | null => {
   const worldAsset = lookup.find(a => a.ticker === WORLD_TICKER);
   if (!matrix || !data || data.length === 0 || !worldAsset) return null;
@@ -820,10 +826,16 @@ export const versusWorld = (
       returns[p] = asset - world;
       vsWorld[p] = { asset, world, currency: target, worldStart, worldEnd };
     });
+    // EDO only: its prices re-drawn from the trend window's start (the whole history when it is
+    // shorter than the window). Every other row gets null here and uses the sheet's own prices.
+    const trendStart = (r.working[trendPeriod] ?? r.working.Max)?.startDate;
+    const redrawn = trendStart ? reanchor?.(r.ticker, trendStart, rows) ?? null : null;
     const spark: number[] = [];
-    rows.forEach(row => {
+    rows.forEach((row, i) => {
       if (String(row.date) > r.priceDate) return;
-      const a = convertedPrice(row, r.ticker, r.priceCurrency, target), w = worldAt(row);
+      if (redrawn && (redrawn[i] === null || String(row.date) < (trendStart as string))) return;
+      const priced = redrawn ? { ...row, [r.ticker]: redrawn[i] as number } : row;
+      const a = convertedPrice(priced, r.ticker, r.priceCurrency, target), w = worldAt(row);
       if (a !== null && w !== null) spark.push(a / w);
     });
     return { ...r, returns, vsWorld, spark };
