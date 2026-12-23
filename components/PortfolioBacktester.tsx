@@ -2173,9 +2173,9 @@ const PortfolioBacktester = () => {
   const offerVsWorld = ['assets', 'equities'].includes(activeMarketsCategory.toLowerCase());
   const vsWorldMatrix = useMemo(
     () => (offerVsWorld && marketsView === 'vsWorld'
-      ? versusWorld(marketsMatrix, assetData, assetLookup, marketsCurrency)
+      ? versusWorld(marketsMatrix, assetData, assetLookup, marketsCurrency, marketsTrendPeriod, edoReanchor)
       : null),
-    [offerVsWorld, marketsView, marketsMatrix, assetData, assetLookup, marketsCurrency],
+    [offerVsWorld, marketsView, marketsMatrix, assetData, assetLookup, marketsCurrency, marketsTrendPeriod, edoReanchor],
   );
   // Markets "Holdings" page: open positions + cash in one currency. Only worked out while that
   // page is on screen; the arithmetic is in lib/holdings.ts.

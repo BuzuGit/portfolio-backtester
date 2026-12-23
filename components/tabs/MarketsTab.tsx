@@ -11,7 +11,7 @@ import { LineChart, Line, BarChart, Bar, Cell, XAxis, YAxis, CartesianGrid, Tool
 import type { AssetLookup } from '@/lib/fetchData';
 import { formatPeriod } from '@/lib/backtest';
 import {
-  COUNTRY_CURRENCIES, COUNTRY_NAMES, MARKETS_PERIODS, STATS_YEARS, colourCap, currencyBasketMove, formatFxRate, summariseMatrix,
+  COUNTRY_CURRENCIES, COUNTRY_NAMES, MARKETS_PERIODS, STATS_YEARS, WORLD_TICKER, colourCap, currencyBasketMove, formatFxRate, summariseMatrix,
   type MarketRow, type MarketsCurrency, type MarketsPeriod, type MarketsView, type ReturnMatrix, type ValueWorking,
 } from '@/lib/markets';
 import { PhoneChoice, periodOptions } from '@/components/PhoneSheet';
@@ -657,6 +657,9 @@ export default function MarketsTab({
               ? <>No rows have SnapshotCountry = &quot;{marketsCountry}&quot; in the Lookup tab yet.</>
               : leadingFilter
               ? <>None of your holdings has a price history in the sheet.</>
+              // vs World without a table = the yardstick itself is missing, not this page's rows
+              : isVsWorld && !m
+              ? <>MSCI World (ticker {WORLD_TICKER}) is not in the Lookup tab, so there is nothing to compare with. Returns and Stats still work.</>
               : <>No rows have SnapshotCategory = &quot;{activeMarketsCategory}&quot; in the Lookup tab yet.</>}
           </p>
         ) : (
