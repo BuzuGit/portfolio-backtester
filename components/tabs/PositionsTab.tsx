@@ -2155,35 +2155,9 @@ export default function PositionsTab({
             })()}
             </div>
 
-            {/* === Allocation by Month-end (how the mix above changed over time) === */}
-            {openSummaryData.length > 0 && (
-              <AllocationByMonth
-                assetData={assetData} assetLookup={assetLookup} positionsModel={positionsModel}
-                allCashAccounts={allCashAccounts} groupMetalsCrypto={groupMetalsCrypto}
-                tickerAccounts={tickerPurchaseAccounts}
-                accountFilter={openAccountFilter} currencyFilter={openCurrencyFilter} classFilter={openAssetClassFilter}
-                positionsCurrency={positionsCurrency}
-                view={posAllocView} setView={setPosAllocView}
-                period={posAllocPeriod} setPeriod={setPosAllocPeriod}
-                valuePeriod={posValuePeriod} setValuePeriod={setPosValuePeriod}
-                valueExcluded={posValueExcluded} setValueExcluded={setPosValueExcluded}
-                valueMode={posValueMode} setValueMode={setPosValueMode}
-                valueShareBase={posValueShareBase} setValueShareBase={setPosValueShareBase}
-              />
-            )}
-
-            {/* === Income: dividends and interest received, by month / quarter / year === */}
-            <IncomeChart
-              rows={incomeRows} assetData={assetData} assetLookup={assetLookup} groupMetalsCrypto={groupMetalsCrypto}
-              tickerAccounts={tickerPurchaseAccounts} classFilter={openAssetClassFilter} currencyFilter={openCurrencyFilter}
-              accountFilter={openAccountFilter}
-              positionsCurrency={positionsCurrency}
-              by={posIncomeBy} setBy={setPosIncomeBy} period={posIncomePeriod} setPeriod={setPosIncomePeriod}
-              excluded={posIncomeExcluded} setExcluded={setPosIncomeExcluded}
-              measure={posIncomeMeasure} setMeasure={setPosIncomeMeasure}
-            />
-
             {/* === Cash Table === */}
+            {/* Cash and Open Positions come before the history charts (Allocation by Month-end,
+                Income): what you hold today first, how it got there second (user, 2026-12-30). */}
             {/* Sits above Open Positions because it answers the prior question:
                 before "what do I own?" comes "what money is sitting where, ready
                 to buy something?". Rows are grouped by account so an account's
@@ -2511,6 +2485,34 @@ export default function PositionsTab({
                 </PhoneTable>
               </div>
             )}
+
+            {/* === Allocation by Month-end (how the mix at the top of the page changed over time) === */}
+            {openSummaryData.length > 0 && (
+              <AllocationByMonth
+                assetData={assetData} assetLookup={assetLookup} positionsModel={positionsModel}
+                allCashAccounts={allCashAccounts} groupMetalsCrypto={groupMetalsCrypto}
+                tickerAccounts={tickerPurchaseAccounts}
+                accountFilter={openAccountFilter} currencyFilter={openCurrencyFilter} classFilter={openAssetClassFilter}
+                positionsCurrency={positionsCurrency}
+                view={posAllocView} setView={setPosAllocView}
+                period={posAllocPeriod} setPeriod={setPosAllocPeriod}
+                valuePeriod={posValuePeriod} setValuePeriod={setPosValuePeriod}
+                valueExcluded={posValueExcluded} setValueExcluded={setPosValueExcluded}
+                valueMode={posValueMode} setValueMode={setPosValueMode}
+                valueShareBase={posValueShareBase} setValueShareBase={setPosValueShareBase}
+              />
+            )}
+
+            {/* === Income: dividends and interest received, by month / quarter / year === */}
+            <IncomeChart
+              rows={incomeRows} assetData={assetData} assetLookup={assetLookup} groupMetalsCrypto={groupMetalsCrypto}
+              tickerAccounts={tickerPurchaseAccounts} classFilter={openAssetClassFilter} currencyFilter={openCurrencyFilter}
+              accountFilter={openAccountFilter}
+              positionsCurrency={positionsCurrency}
+              by={posIncomeBy} setBy={setPosIncomeBy} period={posIncomePeriod} setPeriod={setPosIncomePeriod}
+              excluded={posIncomeExcluded} setExcluded={setPosIncomeExcluded}
+              measure={posIncomeMeasure} setMeasure={setPosIncomeMeasure}
+            />
 
             {/* === Closed Positions Table === */}
             {closedSummaryData.length > 0 && (
