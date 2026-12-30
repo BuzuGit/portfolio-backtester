@@ -15,6 +15,7 @@ import {
   type MarketRow, type MarketsCurrency, type MarketsPeriod, type MarketsView, type ReturnMatrix, type ValueWorking,
 } from '@/lib/markets';
 import { PhoneChoice, periodOptions } from '@/components/PhoneSheet';
+import PhoneTable from '@/components/PhoneTable';
 import {
   CHART_PALETTE, GAIN, INK, LINE, LINE_MID, LOSS, MUTED, PHONE_SCROLL_ROW, PINNED_FILTERS, ResponsiveContainer, SEG,
   barLabelRoom, barLossRoom, barValueLabel, formatPrice, heatTextOn, returnHeatColor, segBtn,
@@ -335,8 +336,7 @@ export default function MarketsTab({
     <>
       <tr className="bg-gray-100 text-[11px] uppercase tracking-wide text-gray-500">
         <th className="text-left font-semibold text-gray-700 px-3 py-2 whitespace-nowrap">{s.name}</th>
-        {/* Phones: no drawdown bar (Max DD is also a column), so more figures show at once */}
-        <th className="text-left font-medium px-3 py-2 max-md:hidden">
+        <th className="text-left font-medium px-3 py-2">
           <div className="w-[200px]"><span className="text-gray-800 font-semibold">{marketsPeriod === 'Max' ? 'Max drawdown · all history' : `Max drawdown · ${marketsPeriod}`}</span></div>
         </th>
         {['CAGR', '2x time', 'Vol', 'Sharpe', 'Max DD', 'Longest DD', 'Curr DD'].map(h => (
@@ -357,7 +357,7 @@ export default function MarketsTab({
                 title={`${r.ticker} — open full details in the Monthly tab`}>{r.name}</button>
             </td>
             {/* Max drawdown bar: hangs left from zero at the right edge */}
-            <td className="px-3 py-1 max-md:hidden" title={st ? `Worst peak-to-trough fall, ${span}` : ''}>
+            <td className="px-3 py-1" title={st ? `Worst peak-to-trough fall, ${span}` : ''}>
               {!st ? <span className="text-gray-300 text-xs">–</span> : (
                 <div className="relative h-4 mx-10">
                   <div className="absolute top-0 bottom-0 w-px bg-gray-300" style={{ left: '100%' }} />
@@ -800,9 +800,15 @@ export default function MarketsTab({
             {(['stats', 'price', 'macro'] as const)
               .map(kind => m.sections.filter(s => (isStatsSection(s) ? 'stats' : isMacroSection(s.rows) ? 'macro' : 'price') === kind))
               .filter(g => g.length > 0).map((group, gi) => (
-            // Phones: the Stats table is still wider than the screen, so its names stay put on
-            // the left while the figures swipe ("phone-pin-first" in globals.css)
-            <div key={gi} className={`overflow-x-auto ${gi > 0 ? 'mt-4' : ''} ${isStatsSection(group[0]) ? 'phone-pin-first' : ''}`}>
+            // Phones: a two-line list, the other figures behind a tap (components/PhoneTable.tsx).
+            // The main figure is the period chosen above; the bar of that same figure is left out.
+            <PhoneTable key={gi} before={['Signal']} link="Open in Monthly"
+              {...(isStatsSection(group[0])
+                ? { main: 'CAGR', sub: [['Vol', 'vol '], ['Sharpe', 'Sharpe ']], side: ['Max DD', 'max DD '], tiles: STATS_YEARS.map(String), skip: [/^Max drawdown/] }
+                : isMacroSection(group[0].rows)
+                ? { main: marketsPeriod, sub: [['ATH', 'peak ']], side: /^Now vs/, tiles: m.columns, skip: [/ change$/, /^Change since/], flip: true }
+                : { main: marketsPeriod, sub: ['Signal', 'Price'], side: ['Curr DD', 'DD '], tiles: m.columns, skip: [/ return$/, /^Return since/, / vs World, pp$/] })}>
+            <div className={`overflow-x-auto ${gi > 0 ? 'mt-4' : ''}`}>
               <table className="w-full text-sm border-collapse">
                 <tbody>
                   {group.map((s, si) => (
@@ -814,16 +820,13 @@ export default function MarketsTab({
                       {/* category name (e.g. "EQUITIES") in the first cell instead of "Asset". */}
                       <tr className="bg-gray-100 text-[11px] uppercase tracking-wide text-gray-500">
                         {/* Price/asset sections open with the 10-month SMA Signal, before the name */}
-                        {!isMacroSection(s.rows) && <th className="text-center font-medium px-2 py-2 cursor-help max-md:hidden" title={SIGNAL_RULE}>Signal</th>}
+                        {!isMacroSection(s.rows) && <th className="text-center font-medium px-2 py-2 cursor-help" title={SIGNAL_RULE}>Signal</th>}
                         <th className="text-left font-semibold text-gray-700 px-3 py-2 whitespace-nowrap">{s.name}</th>
                         {/* Price/asset sections show the Price second, right after the name */}
                         {!isMacroSection(s.rows) && <th className="text-right font-medium px-2 py-2">Price</th>}
                         {/* The fixed-width div is what holds this column open: a table ignores min-width */}
                         {/* on cells, and the bars inside are absolutely positioned so they claim no width. */}
-                        {/* PHONES: the table keeps only the name, the price and the selected period's */}
-                        {/* cell (the Period box picks which), so it fits the screen: the bar, the other */}
-                        {/* periods, the trend line and the last columns are "max-md:hidden". */}
-                        <th className="text-left font-medium px-3 py-2 max-md:hidden">
+                        <th className="text-left font-medium px-3 py-2">
                           <div className="w-[200px]"><span className="text-gray-800 font-semibold">{
                             isVsWorld ? `${marketsPeriod} vs World, pp` : s.rows.every(r => r.kind === 'cpiyoy')
                               ? (marketsPeriod === 'YTD' ? 'Now vs Dec' : marketsPeriod === 'Max' ? 'Now vs start' : `Now vs ${marketsPeriod} ago`)
@@ -833,23 +836,23 @@ export default function MarketsTab({
                         {m.columns.map(p => (
                           <th
                             key={p}
-                            className={`text-center px-0.5 py-2 w-14 ${p === marketsPeriod ? 'text-gray-900 font-bold' : 'font-medium max-md:hidden'}`}
+                            className={`text-center px-0.5 py-2 w-14 ${p === marketsPeriod ? 'text-gray-900 font-bold' : 'font-medium'}`}
                           >
                             <span className={p === marketsPeriod ? 'border-b-2 border-slate-800 pb-0.5' : ''}>
                               {p}{['3Y', '5Y', '10Y', 'Max'].includes(p) && <sup className="text-[8px] ml-px">c</sup>}
                             </span>
                           </th>
                         ))}
-                        <th className="text-left font-medium px-2 py-2 whitespace-nowrap max-md:hidden" title={isVsWorld ? 'Asset ÷ MSCI World: a rising line means the asset is beating it' : undefined}>{marketsTrendPeriod === 'Max' ? 'Full' : marketsTrendPeriod} {isVsWorld ? 'vs World' : 'trend'}</th>
+                        <th className="text-left font-medium px-2 py-2 whitespace-nowrap" title={isVsWorld ? 'Asset ÷ MSCI World: a rising line means the asset is beating it' : undefined}>{marketsTrendPeriod === 'Max' ? 'Full' : marketsTrendPeriod} {isVsWorld ? 'vs World' : 'trend'}</th>
                         {isMacroSection(s.rows) ? (
                           <>
                             <th className="text-right font-medium px-2 py-2 cursor-help" title="Latest rate, or latest year-on-year inflation">Value</th>
-                            <th className="text-right font-medium px-2 py-2 cursor-help max-md:hidden" title="Highest value ever recorded (rate, or YoY inflation)">ATH</th>
-                            <th className="text-right font-medium px-2 py-2 whitespace-nowrap cursor-help max-md:hidden" title="ATH − current value, in percentage points">vs peak</th>
+                            <th className="text-right font-medium px-2 py-2 cursor-help" title="Highest value ever recorded (rate, or YoY inflation)">ATH</th>
+                            <th className="text-right font-medium px-2 py-2 whitespace-nowrap cursor-help" title="ATH − current value, in percentage points">vs peak</th>
                           </>
                         ) : (
                           <>
-                            <th className="text-right font-medium px-2 py-2 whitespace-nowrap max-md:hidden" title="Current drawdown: how far the latest price is below its all-time high (asset's own currency)">Curr DD</th>
+                            <th className="text-right font-medium px-2 py-2 whitespace-nowrap" title="Current drawdown: how far the latest price is below its all-time high (asset's own currency)">Curr DD</th>
                             {/* (Signal is the first column, see above) */}
                           </>
                         )}
@@ -865,25 +868,24 @@ export default function MarketsTab({
                         return (
                           <tr key={r.ticker} className={`border-b border-gray-100 hover:bg-gray-50 ${r.yardstick ? 'bg-gray-50 font-semibold' : ''}`}>
                             {/* 10-month SMA signal, first in price/asset sections — same rule and colours
-                                as the Monthly tab. Hidden on phones, where the name stays first. */}
+                                as the Monthly tab. */}
                             {!isMacroSection(s.rows) && (() => {
                               const title = r.sma10 !== null && r.price !== null
                                 ? `${r.signal}: price ${fmtLevel(r.isFx, r.price)} ${r.priceCurrency} is ${r.signal === 'BUY' ? 'above' : 'at or below'} its 10-month SMA ${fmtLevel(r.isFx, r.sma10)} ${r.priceCurrency} (${fmtRet((r.price / r.sma10 - 1) * 100)}%).\n\n${SIGNAL_RULE}`
                                 : `Not enough history: needs 10 months of prices.\n\n${SIGNAL_RULE}`;
-                              if (!r.signal) return <td className="px-0.5 py-0.5 text-center text-xs text-gray-300 cursor-help max-md:hidden" title={title}>–</td>;
+                              if (!r.signal) return <td className="px-0.5 py-0.5 text-center text-xs text-gray-300 cursor-help" title={title}>–</td>;
                               // A tile like the period cells beside it: same size, rounding and text,
                               // in a shade from the same red/green heat scale (BUY green, SELL red)
                               const bg = returnHeatColor(r.signal === 'BUY' ? SIGNAL_SHADE : -SIGNAL_SHADE);
                               return (
-                                <td className="px-px py-0.5 w-14 max-md:hidden" title={title}>
+                                <td className="px-px py-0.5 w-14" title={title}>
                                   <div className="rounded px-1 py-1 cursor-help text-center text-xs" style={{ background: bg, color: heatTextOn(bg) }}>
                                     {r.signal}
                                   </div>
                                 </td>
                               );
                             })()}
-                            {/* Phones: a long name ("10Y Yield US - 5.29%") may wrap rather than widen the table */}
-                            <td className="px-3 py-1 whitespace-nowrap max-md:whitespace-normal">
+                            <td className="px-3 py-1 whitespace-nowrap">
                               <button
                                 type="button"
                                 onClick={() => openInMonthly(r)}
@@ -916,7 +918,7 @@ export default function MarketsTab({
                             {/* Horizontal bar for the focused period; label sits just past the bar's end. */}
                             {/* Inflation 1Y rate rows show a verdict instead: today's rate vs the rate at the */}
                             {/* selected period — "Accelerating +0.2 pp" (red) or "Easing −0.5 pp" (green). */}
-                            <td className="px-3 py-1 max-md:hidden">
+                            <td className="px-3 py-1">
                               {r.kind === 'cpiyoy' ? (() => {
                                 const wk = r.working[marketsPeriod];
                                 if (!wk) return <span className="text-gray-300 text-xs">–</span>;
@@ -951,19 +953,17 @@ export default function MarketsTab({
                             {/* One heat-coloured cell per period; each column has its own colour scale */}
                             {m.columns.map(p => {
                               const v = r.returns[p];
-                              // Phones: only the selected period's cell (see the header row)
-                              const phoneHide = p === marketsPeriod ? '' : 'max-md:hidden';
-                              if (v === null) return <td key={p} className={`px-0.5 py-0.5 text-center text-xs text-gray-300 ${phoneHide}`}>–</td>;
+                              if (v === null) return <td key={p} className={`px-0.5 py-0.5 text-center text-xs text-gray-300`}>–</td>;
                               // "vs World": MSCI World's own returns, uncoloured: they are the reference, not a gap
                               if (r.yardstick) return (
-                                <td key={p} className={`px-1 py-0.5 text-center text-xs tabular-nums text-gray-700 cursor-help ${phoneHide}`} title={returnTooltip(r, p, v)}>{fmtCell(r, v)}</td>
+                                <td key={p} className={`px-1 py-0.5 text-center text-xs tabular-nums text-gray-700 cursor-help`} title={returnTooltip(r, p, v)}>{fmtCell(r, v)}</td>
                               );
                               // Rate rows use the bp scale; Macro rows flip the colour (up = red).
                               const cap = r.kind === 'cpiyoy' ? yoyCap
                                 : r.kind === 'rate' ? m.colourCapsBp[p] : r.kind === 'cpi' ? m.colourCapsCpi[p] : m.colourCaps[p];
                               const bg = returnHeatColor(Math.max(-1, Math.min(1, v / cap)) * 40 * (macro ? -1 : 1));
                               return (
-                                <td key={p} className={`px-px py-0.5 ${phoneHide}`} title={returnTooltip(r, p, v)}>
+                                <td key={p} className={`px-px py-0.5`} title={returnTooltip(r, p, v)}>
                                   <div className="rounded px-1 py-1 cursor-help text-center text-xs tabular-nums" style={{ background: bg, color: heatTextOn(bg) }}>
                                     {fmtCell(r, v)}
                                   </div>
@@ -971,7 +971,7 @@ export default function MarketsTab({
                               );
                             })}
 
-                            <td className="px-2 py-1 max-md:hidden">{sparkline(r.spark.slice(-trendPoints), macro)}</td>
+                            <td className="px-2 py-1">{sparkline(r.spark.slice(-trendPoints), macro)}</td>
 
                             {isMacroSection(s.rows) ? (
                               <>
@@ -989,14 +989,14 @@ export default function MarketsTab({
                                 </td>
                                 {/* ATH: highest value ever recorded */}
                                 <td
-                                  className={`px-2 py-1 text-right text-xs tabular-nums cursor-help max-md:hidden ${r.isAtAth ? 'font-semibold text-red-700' : 'text-gray-700'}`}
+                                  className={`px-2 py-1 text-right text-xs tabular-nums cursor-help ${r.isAtAth ? 'font-semibold text-red-700' : 'text-gray-700'}`}
                                   title={r.athPrice === null ? '' : `Highest ${r.kind === 'cpi' ? 'YoY inflation' : 'value'} recorded: ${fmtPct(r.athPrice)} (${monthLabel(r.athDate)})${r.isAtAth ? ' — at that peak now' : ''}`}
                                 >
                                   {r.athPrice === null ? '–' : `${fmtPct(r.athPrice)}`}
                                 </td>
                                 {/* vs peak: ATH − current, in percentage points */}
                                 <td
-                                  className="px-2 py-1 text-right text-xs tabular-nums whitespace-nowrap text-gray-700 cursor-help max-md:hidden"
+                                  className="px-2 py-1 text-right text-xs tabular-nums whitespace-nowrap text-gray-700 cursor-help"
                                   title={r.athPrice === null || r.price === null ? '' : `Peak ${fmtPct(r.athPrice)} (${monthLabel(r.athDate)}) − current ${fmtPct(r.price)} = ${(r.athPrice - r.price).toFixed(2)} pp`}
                                 >
                                   {r.athPrice === null || r.price === null ? '–' : <>{(r.athPrice - r.price).toFixed(2)}<span className="text-[9px] text-gray-400 ml-0.5">pp</span></>}
@@ -1008,14 +1008,14 @@ export default function MarketsTab({
                                 page's Curr DD: plain text, "Peak" in green at the high, else the % in the
                                 same red as a price that fell (the Price column) */}
                             {r.drawdown === null ? (
-                              <td className="px-2 py-1 text-right text-xs text-gray-300 max-md:hidden">–</td>
+                              <td className="px-2 py-1 text-right text-xs text-gray-300">–</td>
                             ) : r.isAtAth ? (
-                              <td className="px-2 py-1 text-right text-xs font-semibold text-green-700 cursor-help max-md:hidden" title={`At all-time high: ${fmtLevel(r.isFx, r.price ?? 0)} ${r.priceCurrency}`}>
+                              <td className="px-2 py-1 text-right text-xs font-semibold text-green-700 cursor-help" title={`At all-time high: ${fmtLevel(r.isFx, r.price ?? 0)} ${r.priceCurrency}`}>
                                 Peak
                               </td>
                             ) : (
                               <td
-                                className="px-2 py-1 text-right text-xs tabular-nums text-red-600 cursor-help max-md:hidden"
+                                className="px-2 py-1 text-right text-xs tabular-nums text-red-600 cursor-help"
                                 title={`ATH ${fmtLevel(r.isFx, r.athPrice ?? 0)} ${r.priceCurrency} (${monthLabel(r.athDate)})`}
                               >
                                 {r.drawdown.toFixed(1)}%
@@ -1033,6 +1033,7 @@ export default function MarketsTab({
                 </tbody>
               </table>
             </div>
+            </PhoneTable>
             ))}
 
             {/* Footnotes: the price notes and/or the rates & inflation notes — the Country page has both */}

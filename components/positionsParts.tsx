@@ -8,6 +8,7 @@
 import React from 'react';
 import { unitFeeQty, type UnitFee } from '@/lib/fetchData';
 import { formatPrice } from '@/components/ui';
+import PhoneTable from '@/components/PhoneTable';
 
 /** One row of the Price History data, as far as the Shares Held tooltip cares about it. */
 export type SharesTooltipRow = {
@@ -216,6 +217,8 @@ export const applyFifoRunningTotals = (events: TradeEvent[]) => {
 export const TradeHistoryTable = ({ events }: { events: TradeEvent[] }) => (
   <div className="mt-6">
     <h5 className="text-xs font-semibold text-gray-600 mb-2 px-2">Transaction History</h5>
+    {/* Phones: a two-line list, the running totals behind a tap (components/PhoneTable.tsx) */}
+    <PhoneTable main="Cost / Sale Value" sub={['Type', 'Quantity', ['Price', 'at ']]} side={['Cum. PnL', 'PnL ']} page={15}>
     <div className="overflow-x-auto">
       <table className="w-full text-xs">
         <thead>
@@ -246,6 +249,7 @@ export const TradeHistoryTable = ({ events }: { events: TradeEvent[] }) => (
             return (
             <tr
               key={`${e.date}-${e.type}-${idx}`}
+              data-tag={e.stillHeld ? 'still held' : undefined}   // phones: a label in place of the box
               className={`border-b border-gray-100 ${e.type === 'buy' ? 'bg-green-50' : e.type === 'fee' ? 'bg-gray-50' : 'bg-red-50'}`}
             >
               <td className={`py-1.5 px-2 font-mono${box}${boxL}`}>{e.date}</td>
@@ -314,6 +318,7 @@ export const TradeHistoryTable = ({ events }: { events: TradeEvent[] }) => (
         </tbody>
       </table>
     </div>
+    </PhoneTable>
   </div>
 );
 

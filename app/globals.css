@@ -231,47 +231,6 @@ html {
   }
 }
 
-/* Phones: a table wider than the screen keeps its first column (the names) in place while the
-   rest swipes sideways, so you can always tell which row is which. Put "phone-pin-first" on the
-   table's scrolling box. A thin line on the pinned cell's right edge marks where the swiping part
-   starts.
-   - A first cell that spans several columns (a "Total" label, an empty spacer row) is NOT pinned:
-     pinned, it would slide along over the very figures it spans towards.
-   - The pinned cell takes its row's colour ("inherit"), so header, total and selected rows keep
-     theirs. Rows without a colour of their own are given the card's colour first; ":where()" adds
-     no weight, so any colour class on a row still wins over it.
-   - It needs a solid colour, or the swiped figures would show through it. The one see-through row
-     colour inside these tables ("bg-gray-50/60", the reference rows of Monthly's statistics) is
-     made solid here, with the shade it already showed over the white card. */
-@media (max-width: 767px) {
-  :where(.phone-pin-first tr) {
-    background-color: #fff;
-  }
-  :where(html.dark .phone-pin-first tr) {
-    background-color: var(--d-card);
-  }
-  .phone-pin-first tr.bg-gray-50\/60 {
-    background-color: #fbfcfd;
-  }
-  html.dark .phone-pin-first tr.bg-gray-50\/60 {
-    background-color: #1a1d23;
-  }
-  .phone-pin-first tr > :first-child:not([colspan]) {
-    position: sticky;
-    left: 0;
-    z-index: 1;
-    background-color: inherit;
-    box-shadow: inset -1px 0 0 #e5e7eb;
-  }
-  html.dark .phone-pin-first tr > :first-child:not([colspan]) {
-    box-shadow: inset -1px 0 0 var(--d-line);
-  }
-  /* A pinned header row (the EDO tables) stays above the pinned names scrolling under it */
-  .phone-pin-first thead {
-    z-index: 2;
-  }
-}
-
 /* Phones: charts read with a finger. Drag sideways along a chart and the values for that date show
    in the chart's top-left corner, where the finger isn't, instead of next to the finger (where it
    hid them). An up-or-down drag still scrolls the page ("pan-y"); only a sideways one is the

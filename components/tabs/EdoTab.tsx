@@ -10,6 +10,7 @@ import { LineChart, Line, BarChart, Bar, Cell, XAxis, YAxis, Tooltip, ReferenceD
 import type { AssetRow } from '@/lib/fetchData';
 import { EDO_CPI_TICKER, EDO_TAX_RATE, daysBetween, edoAfterTax, monthEndIso, monthKeyOf, todayIso, type EdoData } from '@/lib/edo';
 import { PhoneChoice } from '@/components/PhoneSheet';
+import PhoneTable from '@/components/PhoneTable';
 import {
   BTN_SECOND, CHART_PALETTE, GAIN, HALO, INK, LINE_MID, LOSS, MUTED, PINNED_FILTERS, ResponsiveContainer, SEG,
   MeasuredWidth, barLabelRoom, barLabelsFit, barLossRoom, barValueLabel, formatPrice, segBtn,
@@ -513,7 +514,7 @@ export default function EdoTab({
         )}
 
         {/* One series since purchase: value, inflation over the same months, value after tax */}
-        <div className="mb-6">
+        <div className="mb-6 scroll-mt-4" id="edo-series">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
             <div className="text-sm">
               <span className="font-semibold text-gray-800">{selected.series}</span>
@@ -575,8 +576,9 @@ export default function EdoTab({
           {/* The same series month by month, from purchase to maturity (all 120 months). */}
           {/* Grey rows are already fixed by the sheet but lie in the future; "–" = not known yet. */}
           <div className="mt-4 text-[11px] uppercase tracking-wide text-gray-500 font-semibold mb-1">{selected.series} month by month</div>
-          {/* Phones: the Month column stays put on the left while the figures swipe ("phone-pin-first") */}
-          <div className="overflow-x-auto max-h-[420px] overflow-y-auto border border-gray-100 rounded phone-pin-first">
+          {/* Phones: a two-line list, the other figures behind a tap (components/PhoneTable.tsx) */}
+          <PhoneTable main="Value" sub={[['Year', 'year '], 'Rate']} side="Since purchase" page={13}>
+          <div className="overflow-x-auto max-h-[420px] overflow-y-auto border border-gray-100 rounded">
             <table className="w-full text-sm border-collapse">
               <thead className="sticky top-0">
                 <tr className="bg-gray-100 text-[11px] uppercase tracking-wide text-gray-500">
@@ -656,10 +658,13 @@ export default function EdoTab({
               </tbody>
             </table>
           </div>
+          </PhoneTable>
         </div>
 
-        {/* The full series list. Click a row to chart it. Phones: the Series column stays put. */}
-        <div className="overflow-x-auto max-h-[480px] overflow-y-auto border border-gray-100 rounded phone-pin-first">
+        {/* The full series list. Click a row to chart it. Phones: a two-line list, 12 at a time. */}
+        <PhoneTable main="Value" sub={[['1st year', '1st year '], 'Status']} side={['Per year', '', ' a year']} page={12}
+          link="Chart this series" linkOn="Show its chart" scrollTo="edo-series">
+        <div className="overflow-x-auto max-h-[480px] overflow-y-auto border border-gray-100 rounded">
           <table className="w-full text-sm border-collapse">
             <thead className="sticky top-0">
               <tr className="bg-gray-100 text-[11px] uppercase tracking-wide text-gray-500">
@@ -699,6 +704,7 @@ export default function EdoTab({
             </tbody>
           </table>
         </div>
+        </PhoneTable>
         <p className="text-xs text-gray-500 mt-2">
           As an asset (Backtest, Monthly, Annual, Best to Worst), EDO is bought at par on the start date — the series sold the following
           month — held to maturity and rolled into the next series. Pre-tax; the early-redemption fee is ignored.

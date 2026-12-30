@@ -18,6 +18,7 @@ import {
   getAssetCurrentDrawdown as currentDrawdownOf, type AssetsAnnualReturns,
 } from '@/lib/assetStats';
 import { PhoneCheckSheet } from '@/components/PhoneSheet';
+import PhoneTable from '@/components/PhoneTable';
 import {
   CAGR_HINT, INK_SOFT, SEG, SHARPE_HINT, formatPrice, getHeatmapColor, getPeriodReturnTooltip,
   getReturnTooltip, heatColor, segBtn,
@@ -323,6 +324,9 @@ export default function AnnualReturnsTab({
 
         return (
           <div className="bg-white p-4 rounded-lg shadow">
+            {/* Phones: name and CAGR, the years as a strip of colours, the figures behind a tap */}
+            <PhoneTable main="CAGR" tiles={displayYears.map(String)} strip scale={40} side={['Max DD', 'max DD ']}
+              note={`Return per year (CAGR), and each year ${annualViewMode === 'prices' ? 'from low (red) to high (green)' : 'as a colour'}.`}>
             <div className="overflow-auto max-h-[95vh]">
             <table className="w-full text-xs border-collapse">
               <thead>
@@ -596,6 +600,7 @@ export default function AnnualReturnsTab({
               </tbody>
             </table>
             </div>
+            </PhoneTable>
 
             {/* Show message if no assets match filters */}
             {sortedAssetLookup.length === 0 && (

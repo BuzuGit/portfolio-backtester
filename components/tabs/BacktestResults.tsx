@@ -16,6 +16,7 @@ import type { BacktestResult, DateRange, Portfolio, RebalancingRow } from '@/lib
 import { calculateMonthlyReturns, calculateWithdrawalReturns, formatPeriod, getWithdrawalDetails } from '@/lib/backtest';
 import { getPairedMonthlyReturns, getRollingCorrelationData, pearsonCorrelation } from '@/lib/correlation';
 import { PhoneChoice } from '@/components/PhoneSheet';
+import PhoneTable, { PHONE_MONTHS, type Figure } from '@/components/PhoneTable';
 import {
   BLACK, CAGR_HINT, FIELD, GAIN, LOSS, MUTED, ResponsiveContainer, SEG, SHARPE_HINT, SLATE,
   MeasuredWidth, barLabelRoom, barLabelsFit, barLossRoom, barValueLabel, formatPrice, segBtn,
@@ -76,15 +77,15 @@ export default function BacktestResults({
       )}
 
       {/* Statistics Table */}
-      {/* Phones: the table is wider than the screen and swipes; the heading stays put while it */}
-      {/* does ("max-md:sticky max-md:left-0"), and so do the portfolio names ("phone-pin-first") */}
-      <div className="bg-white p-4 rounded-lg shadow overflow-x-auto mb-4 phone-pin-first">
+      {/* Phones: this and the tables below are two-line lists, the other figures behind a tap */}
+      {/* (components/PhoneTable.tsx) */}
+      <div className="bg-white p-4 rounded-lg shadow overflow-x-auto mb-4">
         {/* Same heading treatment as the Monthly tab's statistics: what window these
             numbers cover, and on what basis, rather than a bare "Statistics". The window
             is read from the results themselves rather than from the date pickers above,
             so it always describes the months the statistics were actually computed over —
             which is the requested range trimmed to the rows the data really has. */}
-        <h3 className="text-md font-semibold text-gray-900 mb-2 max-md:sticky max-md:left-0">
+        <h3 className="text-md font-semibold text-gray-900 mb-2">
           Statistics
           {(() => {
             const pts = backtestResults[0]?.returns;
@@ -100,6 +101,7 @@ export default function BacktestResults({
             );
           })()}
         </h3>
+        <PhoneTable main="Return" sub={[['CAGR', 'CAGR '], ['Vol', 'vol ']]} side={['Max DD', 'max DD ']}>
         <table className="w-full text-xs">
           <thead>
             <tr className="border-b-2 border-gray-200">
@@ -166,6 +168,7 @@ export default function BacktestResults({
             })()}
           </tbody>
         </table>
+        </PhoneTable>
       </div>
 
       {/* Portfolio Value Chart */}
@@ -819,6 +822,10 @@ export default function BacktestResults({
                   Δ columns = that portfolio minus <span className="font-medium" style={{ color: benchmark.portfolio.color }}>{benchmark.portfolio.name}</span> (benchmark), in percentage points.
                 </p>
               )}
+              {/* Phones: the benchmark's return is the main figure; columns by place, as two portfolios could share a name */}
+                <PhoneTable main={1} sub={challengers.slice(0, 2).map((c, i): Figure => [i + 2, `${c.portfolio.name} `])}
+                side={challengers.length === 1 ? [3, 'Δ '] : undefined}
+                note={challengers.length > 0 ? `On the right: ${benchmark.portfolio.name}` : undefined}>
               <table className="w-full text-xs">
                 <thead>
                   <tr className="border-b-2 border-gray-200">
@@ -893,6 +900,7 @@ export default function BacktestResults({
                   ))}
                 </tbody>
               </table>
+              </PhoneTable>
             </div>
           );
         })()}
@@ -911,10 +919,10 @@ export default function BacktestResults({
 
         return (
           <div key={idx} className="bg-white p-4 rounded-lg shadow overflow-x-auto mt-4">
-            {/* Phones: the heading stays put while the table swipes */}
-            <h3 className="text-md font-semibold mb-2 max-md:sticky max-md:left-0" style={{ color: result.portfolio.color }}>
+            <h3 className="text-md font-semibold mb-2" style={{ color: result.portfolio.color }}>
               Returns - {result.portfolio.name}
             </h3>
+            <PhoneTable main="FY" tiles={PHONE_MONTHS} strip oneLine scale={10}>
             <table className="w-full text-xs">
               <thead>
                 <tr className="border-b-2 border-gray-200">
@@ -962,15 +970,15 @@ export default function BacktestResults({
                 ))}
               </tbody>
             </table>
+            </PhoneTable>
           </div>
         );
       })}
 
       {/* Withdrawal Detail Table */}
       {/* Year-by-year breakdown of the withdrawal simulation so you can verify every number */}
-      {/* Phones: the heading row stays put while the table swipes, and so does the Year column */}
-      <div className="bg-white p-4 rounded-lg shadow overflow-x-auto mt-4 phone-pin-first">
-        <div className="flex items-center justify-between mb-2 max-md:sticky max-md:left-0">
+      <div className="bg-white p-4 rounded-lg shadow overflow-x-auto mt-4">
+        <div className="flex items-center justify-between mb-2">
           <h3 className="text-md font-semibold text-gray-700">Withdrawal Detail</h3>
           {/* Dropdown to pick which portfolio's detail to show */}
           <select
@@ -1000,6 +1008,7 @@ export default function BacktestResults({
           }
 
           return (
+            <PhoneTable namePre="Year " main={[/^End/, /^Withdrawal/]} sub={[[/^Withdrawal/, 'withdrawn ']]} side="Return (%)">
             <table className="w-full text-xs">
               <thead>
                 <tr className="border-b-2 border-gray-200">
@@ -1037,6 +1046,7 @@ export default function BacktestResults({
                 </tr>
               </tfoot>
             </table>
+            </PhoneTable>
           );
         })()}
       </div>
@@ -1075,6 +1085,8 @@ export default function BacktestResults({
 
           return (
             <div className="overflow-x-auto">
+              <PhoneTable main={/^Value/} sub={assets.slice(0, 3).map(({ asset }): Figure => [`${asset} Wt%`, `${asset} `])}
+                side="MoM %" page={12}>
               <table className="w-full text-xs">
                 <thead>
                   <tr className="border-b-2 border-gray-200">
@@ -1100,6 +1112,7 @@ export default function BacktestResults({
                   {rebalancingRows.map((row) => (
                     <tr
                       key={row.date}
+                      data-tag={row.isRebalanced ? 'rebalanced' : undefined}   // phones: a label in place of the bold
                       className={`border-b border-gray-100 ${row.isRebalanced ? 'bg-blue-50' : ''}`}
                       style={row.isRebalanced ? { fontWeight: 700 } : undefined}
                     >
@@ -1136,6 +1149,7 @@ export default function BacktestResults({
                   ))}
                 </tbody>
               </table>
+              </PhoneTable>
             </div>
           );
         })()}
