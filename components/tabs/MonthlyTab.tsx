@@ -25,6 +25,7 @@ import {
   type MonthlyReturns, type Portfolio, type ReturnPoint,
 } from '@/lib/backtest';
 import { PhoneChoice, periodOptions } from '@/components/PhoneSheet';
+import PhoneTable, { PHONE_MONTHS } from '@/components/PhoneTable';
 import {
   BENCH_LABEL, BLACK, CAGR_HINT, CHART_PALETTE, FIELD, GAIN, GAIN_DEEP, GAIN_PILL, HALO, INK, INK_SOFT, LOSS,
   LOSS_DEEP, LOSS_PILL, MUTED, ResponsiveContainer, SEG, SHARPE_HINT, SMA_COLOR, WINE_LABEL,
@@ -595,13 +596,14 @@ export default function MonthlyTab({
               </div>
             ) : (
               <div className="overflow-x-auto">
+                <PhoneTable name="Asset" main="Loss rate" sub={[/^Avg /]} skip={['#']}
+                  link="Open charts and statistics" linkOn="Close its charts" scrollTo="monthly-asset-detail">
                 <table className="w-full text-xs">
                   <thead>
                     <tr className="border-b-2 border-gray-200 text-gray-600">
                       <th className="text-right py-2 px-2 bg-gray-50">#</th>
                       <th className="text-left py-2 px-2 bg-gray-50">Asset</th>
-                      {/* Phones: no Ticker column (the name says which asset), so the table fits */}
-                      <th className="text-left py-2 px-2 bg-gray-50 max-md:hidden">Ticker</th>
+                      <th className="text-left py-2 px-2 bg-gray-50">Ticker</th>
                       <th className="text-right py-2 px-2 bg-gray-100 font-semibold">Loss rate</th>
                       <th className="text-right py-2 px-2 bg-gray-50">Avg {monthName.slice(0, 3)}</th>
                       <th className="text-right py-2 px-2 bg-gray-50">Years</th>
@@ -632,7 +634,7 @@ export default function MonthlyTab({
                         >
                           <td className="text-right py-1.5 px-2 text-gray-400">{i + 1}</td>
                           <td className="text-left py-1.5 px-2 font-medium">{r.name}</td>
-                          <td className="text-left py-1.5 px-2 text-gray-500 max-md:hidden">{r.ticker}</td>
+                          <td className="text-left py-1.5 px-2 text-gray-500">{r.ticker}</td>
                           <td className={`text-right py-1.5 px-2 font-semibold ${lossColor}`}>
                             {r.losses}/{r.years} ({lossPct}%)
                           </td>
@@ -643,6 +645,7 @@ export default function MonthlyTab({
                     })}
                   </tbody>
                 </table>
+                </PhoneTable>
               </div>
             )}
           </div>
@@ -715,13 +718,17 @@ export default function MonthlyTab({
           <div className="bg-white p-4 rounded-lg shadow">
             {/* Scrollable table container */}
             <div className="overflow-x-auto">
+              {/* Phones: name and one figure, the 13 months as a strip of colours, the figures behind a tap */}
+                <PhoneTable name="Asset" tiles={months} strip sub={['Signal']} link="Open charts and statistics" linkOn="Close its charts"
+                scrollTo="monthly-asset-detail" {...(monthlyViewMode === 'prices'
+                  ? { main: months.length, side: ['12M Ret', '12M '], note: 'Latest price, and each month from low (red) to high (green).' }
+                  : { main: '12M Ret', side: ['12M DD', 'DD '], note: '12-month return, and each month\'s return as a colour.' })}>
               <table className="w-full text-xs border-collapse">
                 <thead>
                   <tr className="border-b border-gray-200">
-                    {/* Asset Name - sticky left column, sortable. Phones: 104px instead of 160px
-                        (a long name goes onto two lines), so about four months fit beside it. */}
+                    {/* Asset Name - sticky left column, sortable */}
                     <th
-                      className={`sticky left-0 z-10 text-left py-1 px-1 min-w-[160px] max-md:min-w-[104px] max-md:w-[104px] border-r border-gray-200 cursor-pointer select-none ${monthlyHeadBg('name')}`}
+                      className={`sticky left-0 z-10 text-left py-1 px-1 min-w-[160px] border-r border-gray-200 cursor-pointer select-none ${monthlyHeadBg('name')}`}
                       onClick={() => setMonthlySortColumn(monthlySortColumn === 'name' ? null : 'name')}
                     >
                       Asset
@@ -899,6 +906,7 @@ export default function MonthlyTab({
                   })}
                 </tbody>
               </table>
+              </PhoneTable>
             </div>
 
             {/* Legend explaining the color scale and signals */}
@@ -1749,10 +1757,7 @@ export default function MonthlyTab({
                       + `Note: switching to another asset resets this to that asset's own currency, so pick one currency deliberately before comparing correlations across assets.`;
 
                     return (
-                      // Phones: only the table swipes ("max-md:overflow-x-visible" on the card, the
-                      // wrapper below scrolls instead), so the heading and the note under the table
-                      // stay readable, and the row names stay put while you swipe ("phone-pin-first")
-                      <div className="bg-white p-4 rounded-lg shadow overflow-x-auto mb-4 max-md:overflow-x-visible">
+                      <div className="bg-white p-4 rounded-lg shadow overflow-x-auto mb-4">
                         {/* The window used to be a column repeated on every row. It is the same
                             fact for the whole table, so it belongs in the heading — the key part
                             dark, the exact dates and the basis as quieter supporting detail. */}
@@ -1762,7 +1767,7 @@ export default function MonthlyTab({
                             {' '}({windowStart.slice(0, 7)} / {windowEnd.slice(0, 7)}) based on month end prices
                           </span>
                         </h3>
-                        <div className="max-md:overflow-x-auto phone-pin-first">
+                        <PhoneTable name={0} main="Total Return" sub={[['CAGR', 'CAGR '], ['Vol', 'vol ']]} side={['Max DD', 'max DD ']}>
                         <table className="w-full text-xs">
                           <thead>
                             <tr className="border-b-2 border-gray-200">
@@ -1901,7 +1906,7 @@ export default function MonthlyTab({
                             })}
                           </tbody>
                         </table>
-                        </div>
+                        </PhoneTable>
                         {/* How to reproduce the 50/50 row in the Backtest tab. Without the exact
                             window you would have to guess which months the period covers. */}
                         {/* Hidden along with the row it explains when the table is collapsed. */}
@@ -2915,9 +2920,10 @@ export default function MonthlyTab({
 
                     return (
                     <div className="bg-white p-4 rounded-lg shadow overflow-x-auto mt-4">
-                      <h3 className="text-md font-semibold mb-2 text-gray-700 max-md:sticky max-md:left-0">
+                      <h3 className="text-md font-semibold mb-2 text-gray-700">
                         Returns — {monthlySelectedTicker}
                       </h3>
+                      <PhoneTable main="FY" tiles={PHONE_MONTHS} strip oneLine scale={10}>
                       <table className="w-full text-xs">
                         <thead>
                           <tr className="border-b-2 border-gray-200">
@@ -3043,6 +3049,7 @@ export default function MonthlyTab({
                           </tr>
                         </tbody>
                       </table>
+                      </PhoneTable>
                     </div>
                     );
                   })()}
@@ -3098,9 +3105,10 @@ export default function MonthlyTab({
 
                     return (
                       <div className="bg-white p-4 rounded-lg shadow overflow-x-auto mt-4">
-                        <h3 className="text-md font-semibold mb-2 text-gray-700 max-md:sticky max-md:left-0">
+                        <h3 className="text-md font-semibold mb-2 text-gray-700">
                           Prices — {monthlySelectedTicker}
                         </h3>
+                        <PhoneTable main="FY" tiles={PHONE_MONTHS} strip oneLine>
                         <table className="w-full text-xs">
                           <thead>
                             <tr className="border-b-2 border-gray-200">
@@ -3176,6 +3184,7 @@ export default function MonthlyTab({
                             })}
                           </tbody>
                         </table>
+                        </PhoneTable>
                       </div>
                     );
                   })()}
@@ -3252,9 +3261,10 @@ export default function MonthlyTab({
 
                     return (
                       <div className="bg-white p-4 rounded-lg shadow overflow-x-auto mt-4">
-                        <h3 className="text-md font-semibold mb-2 text-gray-700 max-md:sticky max-md:left-0">
+                        <h3 className="text-md font-semibold mb-2 text-gray-700">
                           Drawdowns — {monthlySelectedTicker}
                         </h3>
+                        <PhoneTable main="MaxDD" tiles={PHONE_MONTHS} strip oneLine>
                         <table className="w-full text-xs">
                           <thead>
                             <tr className="border-b-2 border-gray-200">
@@ -3304,6 +3314,7 @@ export default function MonthlyTab({
                             ))}
                           </tbody>
                         </table>
+                        </PhoneTable>
                       </div>
                     );
                   })()}

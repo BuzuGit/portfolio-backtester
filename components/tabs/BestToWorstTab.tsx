@@ -17,6 +17,7 @@ import { FX_TICKER_MAP } from '@/lib/backtest';
 import { getYearsWithData, type AssetsAnnualReturns } from '@/lib/assetStats';
 import { monthsBeforeIso } from '@/lib/dates';
 import { PhoneChoice } from '@/components/PhoneSheet';
+import PhoneTable, { PhoneRow, Strip, usePhone } from '@/components/PhoneTable';
 import {
   ASSET_CLASS_COLORS, METALS_CRYPTO_LABEL, PHONE_SCROLL_ROW, PINNED_FILTERS, RETURN_MAP_ASSET_COLORS, SEG,
   getPeriodReturnTooltip, getReturnTooltip, heatTextOn, readableTextOn, returnHeatColor, segBtn,
@@ -61,6 +62,7 @@ export default function BestToWorstTab({
   returnMapWindow, setReturnMapWindow, returnMapCurrency, setReturnMapCurrency,
   returnMapHighlight, setReturnMapHighlight, returnMapTracked, setReturnMapTracked, renderFilters,
 }: BestToWorstTabProps) {
+  const phone = usePhone();
   // The moved helpers below ask for the filtered assets by this name, as they did in the main screen
   const getFilteredAssetLookup = () => filteredAssets;
 
@@ -246,25 +248,53 @@ export default function BestToWorstTab({
     // so assets side by side on the map would clash — which defeats the point of colouring by asset.
     const colourIndex = new Map(assets.filter(a => onMap.has(a.ticker)).map((a, i) => [a.ticker, i]));
 
-    // A single coloured cell: ticker on top, return below. Clicking it follows that asset in every column.
-    const renderCell = (cell: MapCell, key: string) => {
+    // A single coloured tile: ticker on top, return below. Clicking it follows that asset in every column.
+    const renderTile = (cell: MapCell) => {
       const bg = cellColor(cell.asset, cell.ret);
       const tracked = activeTracked.includes(cell.asset.ticker);
       const faded = activeTracked.length > 0 && !tracked;
       return (
-        <td key={key} className="p-0.5">
-          <button
-            type="button"
-            onClick={() => toggleTracked(cell.asset.ticker)}
-            aria-pressed={tracked}
-            title={cell.tooltip}
-            className={`w-full rounded px-1 py-1 text-center leading-tight transition-opacity ${tracked ? 'ring-2 ring-offset-1 ring-slate-900' : ''}`}
-            style={{ backgroundColor: bg, color: returnMapHighlight === 'return' ? heatTextOn(bg) : readableTextOn(bg), opacity: faded ? 0.2 : 1 }}
-          >
-            <div className="font-semibold truncate">{cell.asset.ticker}</div>
-            <div>{cell.ret.toFixed(1)}%{cell.shortHistory ? '*' : ''}</div>
-          </button>
-        </td>
+        <button
+          type="button"
+          onClick={() => toggleTracked(cell.asset.ticker)}
+          aria-pressed={tracked}
+          title={cell.tooltip}
+          className={`w-full rounded px-1 py-1 text-center leading-tight transition-opacity ${tracked ? 'ring-2 ring-offset-1 ring-slate-900' : ''}`}
+          style={{ backgroundColor: bg, color: returnMapHighlight === 'return' ? heatTextOn(bg) : readableTextOn(bg), opacity: faded ? 0.2 : 1 }}
+        >
+          <div className="font-semibold truncate">{cell.asset.ticker}</div>
+          <div>{cell.ret.toFixed(1)}%{cell.shortHistory ? '*' : ''}</div>
+        </button>
+      );
+    };
+    const renderCell = (cell: MapCell, key: string) => <td key={key} className="p-0.5">{renderTile(cell)}</td>;
+
+    // PHONES: one row per year instead of one column: its best asset (or the followed ones, with
+    // their place that year) and the whole ranking as a strip of colours, best first. A tap opens
+    // that year's ranking; tapping a tile there follows that asset, as on the map.
+    const renderYearRow = (key: string, label: string, cells: MapCell[]) => {
+      const shown = cells.map((cell, i) => ({ cell, place: i + 1 }))
+        .filter(x => (activeTracked.length ? activeTracked.includes(x.cell.asset.ticker) : x.place === 1)).slice(0, 2);
+      return (
+        <PhoneRow
+          key={key}
+          title={label}
+          main={shown.length === 0 ? <span className="text-gray-400">–</span> : shown.map((x, i) => (
+            <span key={x.cell.asset.ticker} className={i > 0 ? 'ml-2' : ''}>
+              <span className="text-xs font-normal text-gray-500">#{x.place} {x.cell.asset.ticker} </span>
+              <span className={x.cell.ret >= 0 ? 'text-green-700' : 'text-red-700'}>{x.cell.ret >= 0 ? '+' : ''}{x.cell.ret.toFixed(1)}%</span>
+            </span>
+          ))}
+          strip={<Strip tiles={cells.map(cell => ({
+            key: cell.asset.ticker, label: '', text: '',
+            bg: activeTracked.length && !activeTracked.includes(cell.asset.ticker) ? undefined : cellColor(cell.asset, cell.ret),
+          }))} />}
+          detail={cells.length === 0 ? undefined : () => (
+            <div className="grid grid-cols-4 gap-1.5 text-[11px]">
+              {cells.map(cell => <React.Fragment key={cell.asset.ticker}>{renderTile(cell)}</React.Fragment>)}
+            </div>
+          )}
+        />
       );
     };
 
@@ -281,8 +311,14 @@ export default function BestToWorstTab({
 
     return (
       <div className="bg-white p-4 rounded-lg shadow">
+        {phone && (
+          <div>
+            {renderYearRow('annualised', 'Annualised', annualised)}
+            {[...columns].reverse().map(c => renderYearRow(c.key, String(c.label), c.cells))}
+          </div>
+        )}
         {/* Wide map scrolls sideways inside its own box instead of stretching the page */}
-        <div className="overflow-x-auto">
+        {!phone && <div className="overflow-x-auto">
           <table className="text-xs">
             <thead>
               <tr>
@@ -305,7 +341,7 @@ export default function BestToWorstTab({
               ))}
             </tbody>
           </table>
-        </div>
+        </div>}
 
         {/* Key and hints under the map */}
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-gray-500">
@@ -315,7 +351,7 @@ export default function BestToWorstTab({
               <button onClick={() => setReturnMapTracked([])} className="text-blue-600 hover:underline">Clear</button>
             </span>
           ) : (
-            <span>Click a cell to follow that asset through the years.</span>
+            <span>{phone ? 'Tap a year for its ranking, then an asset to follow it through the years.' : 'Click a cell to follow that asset through the years.'}</span>
           )}
           {returnMapHighlight === 'class' && (
             <span className="flex flex-wrap items-center gap-2">
@@ -605,12 +641,14 @@ export default function BestToWorstTab({
               // tiles), so +30% looks the same in any year and one outlier can't pale the rest.
 
               return (
+                <PhoneTable name="Asset" main={returnColumnHeader} sub={['Ticker', 'Ccy']} side={['PLN Return', 'PLN ']}
+                  tiles={historyYears.map(String)}>
                 <table className="w-full text-xs">
                   <thead>
                     <tr className="border-b border-gray-200">
                       {/* Past-years tile headers (desktop only) */}
                       {historyYears.map(y => (
-                        <th key={y} className="text-center py-1 px-px bg-gray-100 w-14 max-md:hidden">{y}</th>
+                        <th key={y} className="text-center py-1 px-px bg-gray-100 w-14">{y}</th>
                       ))}
                       <th className="py-1 px-1 bg-gray-100 w-24"></th>
                       <th className="text-right py-1 px-2 bg-gray-100 w-16">{returnColumnHeader}</th>
@@ -671,10 +709,10 @@ export default function BestToWorstTab({
                               currency, heat-coloured like Markets › Assets; a dash when it has no data */}
                           {historyYears.map(y => {
                             const past = annualReturns[asset.ticker]?.[y];
-                            if (!past) return <td key={y} className="px-px py-0.5 text-center text-gray-300 max-md:hidden">–</td>;
+                            if (!past) return <td key={y} className="px-px py-0.5 text-center text-gray-300">–</td>;
                             const bg = returnHeatColor(past.return);
                             return (
-                              <td key={y} className="px-px py-0.5 max-md:hidden" title={`${y}: ${getReturnTooltip(asset.ticker, y, annualReturns)}`}>
+                              <td key={y} className="px-px py-0.5" title={`${y}: ${getReturnTooltip(asset.ticker, y, annualReturns)}`}>
                                 <div className="rounded px-1 h-5 leading-5 cursor-help text-center tabular-nums" style={{ background: bg, color: heatTextOn(bg) }}>
                                   {past.return.toFixed(1)}%
                                 </div>
@@ -722,6 +760,7 @@ export default function BestToWorstTab({
                     })}
                   </tbody>
                 </table>
+                </PhoneTable>
               );
             })()}
 

@@ -17,6 +17,7 @@ import {
   CARD, CELL_TEXT, INK, INK_SOFT, LINE, LINE_FAINT, LOSS, MUTED, PINNED_FILTERS, RETURN_MAP_ASSET_COLORS,
   ResponsiveContainer, getCorrelationColor, themedCell,
 } from '@/components/ui';
+import { HeatTiles, PhoneRow, usePhone } from '@/components/PhoneTable';
 
 export interface CorrelationsTabProps {
   assetData: AssetRow[];
@@ -30,6 +31,7 @@ export interface CorrelationsTabProps {
 export default function CorrelationsTab({
   assetData, assetLookup, filteredAssets, correlationPeriod, setCorrelationPeriod, renderFilters,
 }: CorrelationsTabProps) {
+  const phone = usePhone();
   // The matrix, worked out again only when the data, the filtered assets or the period change.
   // (filteredAssets keeps the same identity until a filter changes: the main screen remembers it.)
   const { tickers, matrix } = useMemo(
@@ -124,7 +126,26 @@ export default function CorrelationsTab({
 
         return (
           <div className="bg-white p-4 rounded-lg shadow">
-            <div className="overflow-auto max-h-[75vh]">
+            {/* PHONES: the matrix as a list. Each asset with the one it moves most and least alike;
+                a tap shows all the others, from the most alike to the least. */}
+            {phone && tickers.map((ticker, i) => {
+              const others = tickers.map((t, j) => ({ t, v: matrix[i][j] }))
+                .filter(o => o.t !== ticker && !isNaN(o.v)).sort((a, b) => b.v - a.v);
+              const [top, low] = [others[0], others[others.length - 1]];
+              return (
+                <PhoneRow
+                  key={ticker}
+                  title={assetLookup.find(a => a.ticker === ticker)?.name || ticker}
+                  main={<span className="text-xs font-normal text-gray-500">{ticker}</span>}
+                  sub={top ? <>most like {top.t} <b className="font-semibold text-gray-800">{top.v.toFixed(2)}</b></> : 'not enough history'}
+                  side={others.length > 1 ? <span className="font-normal">least like {low.t} <b className="font-semibold text-gray-800">{low.v.toFixed(2)}</b></span> : null}
+                  detail={top && (() => (
+                    <HeatTiles perRow={5} tiles={others.map(o => ({ key: o.t, label: o.t, text: o.v.toFixed(2), bg: getCorrelationColor(o.v) }))} />
+                  ))}
+                />
+              );
+            })}
+            {!phone && <div className="overflow-auto max-h-[75vh]">
             <table className="text-xs border-collapse">
               <thead>
                 <tr>
@@ -175,7 +196,7 @@ export default function CorrelationsTab({
                 ))}
               </tbody>
             </table>
-            </div>
+            </div>}
 
             {/* Color legend */}
             <div className="mt-4 flex items-center gap-2 text-xs text-gray-600">

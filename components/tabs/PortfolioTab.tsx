@@ -25,6 +25,7 @@ import { FX_TICKER_MAP, formatPeriod, getConversionRate, type Portfolio } from '
 import { FX_ROW_BASE, yearsRowRate, yearsRowStartRate } from '@/lib/yearsRates';
 import { CURRENCY_SYMBOLS } from '@/components/options';
 import { PhoneChoice, periodOptions } from '@/components/PhoneSheet';
+import PhoneTable from '@/components/PhoneTable';
 import {
   BLACK, BTN_SECOND, CAGR_HINT, CARD_GLASS, CHART_PALETTE, CURRENCY_COLORS, FIELD, GAIN, INFLATION_COLOR, INK_SOFT,
   LINE, LINE_FAINT, LINE_MID, LOSS, LOSS_TOTAL, MUTED, ON_BLACK, PHONE_SCROLL_ROW, PROFIT_COLOR,
@@ -565,8 +566,8 @@ export default function PortfolioTab({
                 </div>
                 {breakdownExpanded && (<>
                 <p className="text-xs text-gray-400 mb-3">
-                  Each shaded row is a whole asset (with a <b>Total</b> when it has several parts); the white
-                  rows below break it down. Prices are in the asset&apos;s own currency, with the position&apos;s
+                  <span className="max-md:hidden">Each shaded row is a whole asset (with a <b>Total</b> when it has several parts); the white
+                  rows below break it down. </span><span className="md:hidden">Tap an asset for its parts and prices. </span>Prices are in the asset&apos;s own currency, with the position&apos;s
                   <b> value</b> shown underneath — end value − start value = <b>Profit (native)</b>; the small %
                   is the return on that capital. <b>FX effect</b> is the part of the {portfolioCurrency} profit
                   from the exchange rate moving; <b>Profit ({sym})</b> is the bottom line, and <b>Share</b> = % of
@@ -738,59 +739,10 @@ export default function PortfolioTab({
                   );
                 })()}
 
-                {/* Phones: the bottom line only, in four columns that fit without swiping:
-                    one row per asset (its total), then Other and the year's total. The full
-                    table below (segments, quantities, prices, native profit) is desktop only. */}
-                <table className="hidden max-md:table w-full text-xs border-collapse">
-                  <thead>
-                    <tr className="text-gray-500 border-b border-gray-200">
-                      <th className="text-left font-medium py-2 pr-2">Asset</th>
-                      <th className="text-right font-medium py-2 px-1">FX ({sym})</th>
-                      <th className="text-right font-medium py-2 px-1">Profit ({sym})</th>
-                      <th className="text-right font-medium py-2 pl-1">Share</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {assets.map(a => (
-                      <tr key={a.ticker} className="border-t border-gray-200">
-                        <td className="py-1.5 pr-2 align-top">
-                          <div className="font-semibold text-gray-800">{a.name}</div>
-                          <div className="text-gray-400">{a.ticker} · {a.nativeCurrency}</div>
-                        </td>
-                        {fxCell(a.totalFx)}
-                        {profitCell(a.totalConverted, a.retConverted, false, a.nativeCurrency, true)}
-                        <td className="py-1.5 pl-1 text-right tabular-nums text-gray-600 font-medium">{share(a.totalConverted)}</td>
-                      </tr>
-                    ))}
-                    <tr className="border-t border-gray-200">
-                      <td className="py-1.5 pr-2 italic text-gray-500">Other</td>
-                      {fxCell(otherFx)}
-                      <td className={`py-1.5 px-2 text-right tabular-nums font-medium ${colorOf(other)}`}>{fmtC(other)}</td>
-                      <td className="py-1.5 pl-1 text-right tabular-nums text-gray-500">{share(other)}</td>
-                    </tr>
-                    {/* What "Other" is made of, indented under it (only when there is more than the residual) */}
-                    {showOtherParts && otherParts.map(p => (
-                      <tr key={`other-${p.label}`}>
-                        <td className="py-1 pr-2 pl-3 align-top">
-                          <div className="text-gray-600">{p.label}</div>
-                          {p.detail && <div className="text-gray-400" style={{ fontSize: '10px' }}>{p.detail}</div>}
-                        </td>
-                        {fxCell(p.fx)}
-                        <td className={`py-1 px-2 text-right tabular-nums align-top ${colorOf(p.amount)}`}>{fmtC(p.amount)}</td>
-                        <td className="py-1 pl-1 text-right tabular-nums text-gray-400 align-top">{share(p.amount)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                  <tfoot>
-                    <tr className="border-t-2 border-gray-300">
-                      <td className="py-2 pr-2 font-bold text-gray-800">Total {selectedYear}</td>
-                      {fxCell(fxAll, true)}
-                      <td className={`py-2 px-2 text-right tabular-nums font-bold ${colorOf(total)}`}>{fmtC(total)}</td>
-                      <td className="py-2 pl-1 text-right text-gray-500">100%</td>
-                    </tr>
-                  </tfoot>
-                </table>
-                <div className="overflow-x-auto max-md:hidden">
+                {/* Phones: one row per asset with its profit; prices, the FX part and the lots behind it
+                    are behind a tap (components/PhoneTable.tsx) */}
+                <PhoneTable main={/^Profit \((?!native)/} sub={[['Share', '', ' of profit']]} nest>
+                <div className="overflow-x-auto">
                   <table className="w-full text-xs border-collapse">
                     <thead>
                       <tr className="text-gray-500 border-b border-gray-200">
@@ -921,6 +873,7 @@ export default function PortfolioTab({
                     </tfoot>
                   </table>
                 </div>
+                </PhoneTable>
 
                 {/* From PLN profit to this currency's profit — under both the phone and the desktop
                     table, only when not viewing in PLN (see `bridge` above for the maths) */}
@@ -1095,39 +1048,9 @@ export default function PortfolioTab({
                   Statistics
                   <span className="text-xs font-normal text-gray-400 ml-2">({periodStart} — {periodEnd})</span>
                 </h3>
-                {/* Phones: one small card per portfolio with its figures in two columns, in
-                    place of the 11-column table (desktop only), which needed a sideways swipe */}
-                <div className="hidden max-md:grid gap-2">
-                  {statsRows.map((row: any, idx: number) => {
-                    const sign = (v: string) => (Number(v) >= 0 ? 'text-green-600' : 'text-red-600');
-                    const cells: [string, string, string][] = [
-                      ['Return', `${row.totalReturn}%`, sign(row.totalReturn)],
-                      ['Cum Inflation', `${row.cumInflation}%`, 'text-amber-600'],
-                      ['CAGR', `${row.cagr}%`, sign(row.cagr)],
-                      ['Ann. Inflation', `${row.annInflation}%`, 'text-amber-600'],
-                      ['Real CAGR', `${row.realCagr}%`, sign(row.realCagr)],
-                      ['Vol', `${row.volatility}%`, 'text-gray-700'],
-                      ['Sharpe', row.sharpe, 'text-gray-700'],
-                      ['Max DD', `${row.maxDD}%`, 'text-red-600'],
-                      ['Longest DD', row.longestDD, 'text-purple-700'],
-                      ['Curr DD', `${row.currDD}%`, 'text-orange-600'],
-                    ];
-                    return (
-                      <div key={idx} className="rounded-lg border border-gray-200 px-3 py-2">
-                        <div className="text-sm font-semibold text-gray-700 mb-1">{row.label}</div>
-                        <div className="grid grid-cols-2 gap-x-5 gap-y-0.5 text-xs">
-                          {cells.map(([label, value, colour]) => (
-                            <div key={label} className="flex items-baseline justify-between gap-2">
-                              <span className="text-gray-500">{label}</span>
-                              <span className={`font-medium tabular-nums ${colour}`}>{value}</span>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-                <table className="w-full text-xs max-md:hidden">
+                {/* Phones: a two-line list, the other figures behind a tap (components/PhoneTable.tsx) */}
+                <PhoneTable main="Return" sub={[['CAGR', 'CAGR '], ['Vol', 'vol ']]} side={['Max DD', 'max DD ']}>
+                <table className="w-full text-xs">
                   <thead>
                     <tr className="border-b-2 border-gray-200">
                       <th className="text-left py-2 px-2">Portfolio</th>
@@ -1161,6 +1084,7 @@ export default function PortfolioTab({
                     ))}
                   </tbody>
                 </table>
+                </PhoneTable>
               </div>
             );
           })()}

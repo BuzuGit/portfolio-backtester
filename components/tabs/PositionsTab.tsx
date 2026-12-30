@@ -31,6 +31,7 @@ import {
   shortLabelCount, shortLabelMoney,
 } from '@/components/ui';
 import { PhoneChoice } from '@/components/PhoneSheet';
+import PhoneTable from '@/components/PhoneTable';
 import {
   DateAxisTick, collapseTradePrices, computePnlZeroFraction, mergeComparisonData, pushTradePrice, renderEdgeBubbles,
   type BubbleDef, type RechartsCustomizedProps, type TradeDot,
@@ -1747,17 +1748,19 @@ export default function PositionsTab({
                 {/* Phones: the table above, the pie centred under it (side by side there is no
                     room - the table was squeezed to a sliver) */}
                 <div className="flex gap-6 items-start max-md:flex-col max-md:items-stretch max-md:gap-3">
+                  {/* Phones: this and the tables below are two-line lists, the other figures behind
+                      a tap (components/PhoneTable.tsx) */}
+                  <PhoneTable main={/^Current Value/} sub={['Weight']} side="Return %"
+                    link="Show only this class" linkOn="Show all classes">
                   <div className="overflow-x-auto flex-1">
                     <table className="w-full text-xs border-collapse">
                       <thead>
                         <tr className="border-b border-gray-200">
-                          {/* Phones skip Invested and Return % ("max-md:hidden"); the
-                              return is shown small under each PnL there instead */}
                           <SortableTh col="assetClass" align="left" numeric={false} {...sortPropsFor('positionsAssetClass')}>Asset Class</SortableTh>
-                          <SortableTh col="invested" className="max-md:hidden" {...sortPropsFor('positionsAssetClass')}>Invested {effectiveCcy}</SortableTh>
+                          <SortableTh col="invested" {...sortPropsFor('positionsAssetClass')}>Invested {effectiveCcy}</SortableTh>
                           <SortableTh col="currentValue" {...sortPropsFor('positionsAssetClass')}>Current Value {effectiveCcy}</SortableTh>
                           <SortableTh col="pnl" {...sortPropsFor('positionsAssetClass')}>Total PnL {effectiveCcy}</SortableTh>
-                          <SortableTh col="returnPct" className="max-md:hidden" {...sortPropsFor('positionsAssetClass')}>Return %</SortableTh>
+                          <SortableTh col="returnPct" {...sortPropsFor('positionsAssetClass')}>Return %</SortableTh>
                           <SortableTh col="weight" {...sortPropsFor('positionsAssetClass')}>Weight</SortableTh>
                         </tr>
                       </thead>
@@ -1792,7 +1795,7 @@ export default function PositionsTab({
                                 {row.assetClass}
                               </div>
                             </td>
-                            <td className="text-right py-2 px-2 font-mono max-md:hidden">{row.invested.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</td>
+                            <td className="text-right py-2 px-2 font-mono">{row.invested.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</td>
                             <td className="text-right py-2 px-2 font-mono">{row.currentValue.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</td>
                             {/* Cash shows a dash, not "+0". A zero would read as "this
                                 broke even", when in fact profit and loss simply do not
@@ -1802,13 +1805,8 @@ export default function PositionsTab({
                             <td className={`text-right py-2 px-2 font-mono font-medium ${row.assetClass === CASH_CLASS ? 'text-gray-400' : row.pnl >= 0 ? 'text-green-600' : 'text-red-600'}`}>
                               {row.assetClass === CASH_CLASS ? '—'
                                 : `${row.pnl >= 0 ? '+' : ''}${row.pnl.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`}
-                              {row.assetClass !== CASH_CLASS && row.invested > 0 && (
-                                <div className="hidden max-md:block text-[10px] opacity-80">
-                                  {row.pnl >= 0 ? '+' : ''}{((row.pnl / row.invested) * 100).toFixed(1)}%
-                                </div>
-                              )}
                             </td>
-                            <td className={`text-right py-2 px-2 font-mono font-medium max-md:hidden ${row.assetClass === CASH_CLASS ? 'text-gray-400' : row.pnl >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                            <td className={`text-right py-2 px-2 font-mono font-medium ${row.assetClass === CASH_CLASS ? 'text-gray-400' : row.pnl >= 0 ? 'text-green-600' : 'text-red-600'}`}>
                               {row.assetClass === CASH_CLASS ? '—'
                                 : row.invested > 0 ? `${row.pnl >= 0 ? '+' : ''}${((row.pnl / row.invested) * 100).toFixed(1)}%` : '—'}
                             </td>
@@ -1826,17 +1824,12 @@ export default function PositionsTab({
                           return (
                             <tr className="border-t-2 border-gray-300 font-semibold bg-gray-100">
                               <td className="py-2 px-2 text-gray-700 font-mono">{assetClassRollup.length} Classes</td>
-                              <td className="text-right py-2 px-2 font-mono max-md:hidden">{totalInv.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</td>
+                              <td className="text-right py-2 px-2 font-mono">{totalInv.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</td>
                               <td className="text-right py-2 px-2 font-mono">{totalCur.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</td>
                               <td className={`text-right py-2 px-2 font-mono ${totalPnL >= 0 ? 'text-green-600' : 'text-red-600'}`}>
                                 {totalPnL >= 0 ? '+' : ''}{totalPnL.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
-                                {totalInv > 0 && (
-                                  <div className="hidden max-md:block text-[10px] opacity-80">
-                                    {totalPnL >= 0 ? '+' : ''}{((totalPnL / totalInv) * 100).toFixed(1)}%
-                                  </div>
-                                )}
                               </td>
-                              <td className={`text-right py-2 px-2 font-mono max-md:hidden ${totalPnL >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                              <td className={`text-right py-2 px-2 font-mono ${totalPnL >= 0 ? 'text-green-600' : 'text-red-600'}`}>
                                 {totalInv > 0 ? `${totalPnL >= 0 ? '+' : ''}${((totalPnL / totalInv) * 100).toFixed(1)}%` : '—'}
                               </td>
                               <td className="text-right py-2 px-2 font-mono">100.0%</td>
@@ -1846,6 +1839,7 @@ export default function PositionsTab({
                       </tfoot>
                     </table>
                   </div>
+                  </PhoneTable>
                   <div className="max-md:self-center" style={{ width: 220, height: 200, flexShrink: 0 }}>
                     <ResponsiveContainer width="100%" height="100%">
                       <PieChart>
@@ -2272,6 +2266,7 @@ export default function PositionsTab({
                       <span className="text-xs font-normal text-green-600">— {openAccountFilter} only</span>
                     )}
                   </h4>
+                  <PhoneTable main="Balance" sub={['Currency', ['Last Activity', 'last ']]} side="Weight" link="Open the statement">
                   <div className="overflow-x-auto">
                     <table className="w-full text-xs border-collapse">
                       <thead>
@@ -2279,13 +2274,11 @@ export default function PositionsTab({
                           <SortableTh col="account" align="left" numeric={false} {...sortPropsFor('positionsCash')}>Account</SortableTh>
                           <SortableTh col="currency" align="left" numeric={false} {...sortPropsFor('positionsCash')}>Currency</SortableTh>
                           <SortableTh col="balance" {...sortPropsFor('positionsCash')}>Balance</SortableTh>
-                          {/* Phones keep Account, Currency, Balance and the converted balance;
-                              the other columns are "max-md:hidden" (tap a row for the detail) */}
-                          <SortableTh col="totalIn" className="max-md:hidden" {...sortPropsFor('positionsCash')} title="Every credit this account has ever received, in this currency">Total In</SortableTh>
-                          <SortableTh col="totalOut" className="max-md:hidden" {...sortPropsFor('positionsCash')} title="Every debit this account has ever paid out, in this currency">Total Out</SortableTh>
-                          <SortableTh col="movements" className="max-md:hidden" {...sortPropsFor('positionsCash')} title="How many individual movements make up the balance">Movements</SortableTh>
-                          <SortableTh col="lastDate" className="max-md:hidden" numeric={false} {...sortPropsFor('positionsCash')}>Last Activity</SortableTh>
-                          <SortableTh col="weight" className="max-md:hidden" {...sortPropsFor('positionsCash')} style={{ width: 70 }} title="Share of total cash held">Weight</SortableTh>
+                          <SortableTh col="totalIn" {...sortPropsFor('positionsCash')} title="Every credit this account has ever received, in this currency">Total In</SortableTh>
+                          <SortableTh col="totalOut" {...sortPropsFor('positionsCash')} title="Every debit this account has ever paid out, in this currency">Total Out</SortableTh>
+                          <SortableTh col="movements" {...sortPropsFor('positionsCash')} title="How many individual movements make up the balance">Movements</SortableTh>
+                          <SortableTh col="lastDate" numeric={false} {...sortPropsFor('positionsCash')}>Last Activity</SortableTh>
+                          <SortableTh col="weight" {...sortPropsFor('positionsCash')} style={{ width: 70 }} title="Share of total cash held">Weight</SortableTh>
                           {positionsCurrency && <SortableTh col="converted" {...sortPropsFor('positionsCash')}>Balance {posCcyLabel}</SortableTh>}
                         </tr>
                       </thead>
@@ -2304,12 +2297,12 @@ export default function PositionsTab({
                             <td className={`text-right py-2 px-2 font-mono font-medium ${row.balance < 0 ? 'text-red-600' : 'text-gray-800'}`}>
                               {row.balance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                             </td>
-                            <td className="text-right py-2 px-2 font-mono text-gray-500 max-md:hidden">{row.totalIn.toLocaleString(undefined, { maximumFractionDigits: 0 })}</td>
-                            <td className="text-right py-2 px-2 font-mono text-gray-500 max-md:hidden">{row.totalOut.toLocaleString(undefined, { maximumFractionDigits: 0 })}</td>
-                            <td className="text-right py-2 px-2 font-mono text-gray-500 max-md:hidden">{row.movements.length}</td>
-                            <td className="text-right py-2 px-2 font-mono text-gray-500 max-md:hidden" title={`First movement: ${row.firstDate}`}>{row.lastDate}</td>
+                            <td className="text-right py-2 px-2 font-mono text-gray-500">{row.totalIn.toLocaleString(undefined, { maximumFractionDigits: 0 })}</td>
+                            <td className="text-right py-2 px-2 font-mono text-gray-500">{row.totalOut.toLocaleString(undefined, { maximumFractionDigits: 0 })}</td>
+                            <td className="text-right py-2 px-2 font-mono text-gray-500">{row.movements.length}</td>
+                            <td className="text-right py-2 px-2 font-mono text-gray-500" title={`First movement: ${row.firstDate}`}>{row.lastDate}</td>
                             {/* Weight cell with inline bar chart — same treatment as Open Positions */}
-                            <td className="py-2 px-2 font-mono max-md:hidden" style={{ position: 'relative', overflow: 'hidden' }}>
+                            <td className="py-2 px-2 font-mono" style={{ position: 'relative', overflow: 'hidden' }}>
                               <div style={{
                                 position: 'absolute', left: 0, top: 0, bottom: 0,
                                 width: `${(Math.abs(row.converted) / maxConverted) * 100}%`,
@@ -2331,11 +2324,9 @@ export default function PositionsTab({
                       <tfoot>
                         <tr className="border-t-2 border-gray-300 font-semibold bg-gray-100">
                           <td className="py-2 px-2 text-gray-700 font-mono">{rows.length} Balances</td>
-                          {/* The gap under the columns between: 6 on desktop, 2 on phones
-                              (Currency, Balance), so the converted total stays under its column */}
-                          <td colSpan={6} className="max-md:hidden"></td>
-                          <td colSpan={2} className="hidden max-md:table-cell"></td>
-                          <td className="text-right py-2 px-2 font-mono max-md:hidden">100.0%</td>
+                          {/* The gap under the columns between, so the converted total stays under its column */}
+                          <td colSpan={6}></td>
+                          <td className="text-right py-2 px-2 font-mono">100.0%</td>
                           {positionsCurrency && (
                             <td className="text-right py-2 px-2 font-mono">
                               {grandTotal.toLocaleString(undefined, { maximumFractionDigits: 0 })}
@@ -2345,6 +2336,7 @@ export default function PositionsTab({
                       </tfoot>
                     </table>
                   </div>
+                  </PhoneTable>
                   {/* An honest caveat rather than a silently misleading number: the
                       ledger records money moving in and out of investments, so a
                       brokerage balance is complete, but an everyday bank account
@@ -2385,33 +2377,27 @@ export default function PositionsTab({
                     </span>
                   )}
                 </h4>
+                {/* Phones: the value is in the chosen currency, or each position's own when none is chosen */}
+                <PhoneTable main={positionsCurrency ? `Current ${posCcyLabel}` : 'Current Value'} sub={['Weight', ['Time Held', 'held ']]}
+                  side="PnL %" link="Open chart and purchases">
                 <div className="overflow-x-auto">
                   <table className="w-full text-xs border-collapse">
                     <thead>
                       <tr className="border-b border-gray-200">
                         <SortableTh col="name" align="left" numeric={false} {...sortPropsFor('positionsOpen')}>Asset Name</SortableTh>
-                        {/* Phones: just Value, PnL % and Weight after the name (time held goes
-                            under the name). These three cells exist only there ("hidden
-                            max-md:table-cell"), in the order a phone wants; every desktop
-                            column after the name is "max-md:hidden". Value is in the chosen
-                            currency, or each position's own when none is chosen. Tap a row
-                            for everything else. */}
-                        <SortableTh col={positionsCurrency ? 'currentConverted' : 'currentValue'} className="hidden max-md:table-cell" {...sortPropsFor('positionsOpen')}>Value{positionsCurrency ? ` ${posCcyLabel}` : ''}</SortableTh>
-                        <SortableTh col="pnlPct" className="hidden max-md:table-cell" {...sortPropsFor('positionsOpen')}>PnL %</SortableTh>
-                        <SortableTh col="weight" className="hidden max-md:table-cell" {...sortPropsFor('positionsOpen')}>Weight</SortableTh>
-                        <SortableTh col="timeHeld" className="max-md:hidden" {...sortPropsFor('positionsOpen')}>Time Held</SortableTh>
-                        <SortableTh col="avgBuy" className="max-md:hidden" {...sortPropsFor('positionsOpen')}>Avg Buy</SortableTh>
-                        <SortableTh col="price" className="max-md:hidden" {...sortPropsFor('positionsOpen')}>Price</SortableTh>
-                        <SortableTh col="pnlPct" className="max-md:hidden" {...sortPropsFor('positionsOpen')}>PnL %</SortableTh>
-                        <SortableTh col="qty" className="max-md:hidden" {...sortPropsFor('positionsOpen')}>Qty</SortableTh>
-                        <SortableTh col="invested" className="max-md:hidden" {...sortPropsFor('positionsOpen')}>Total Invested</SortableTh>
-                        <SortableTh col="currentValue" className="max-md:hidden" {...sortPropsFor('positionsOpen')}>Current Value</SortableTh>
-                        <SortableTh col="pnl" className="max-md:hidden" {...sortPropsFor('positionsOpen')}>Total PnL</SortableTh>
-                        <SortableTh col="xirr" className="max-md:hidden" {...sortPropsFor('positionsOpen')} title={XIRR_HINT}>XIRR</SortableTh>
-                        <SortableTh col="weight" className="max-md:hidden" {...sortPropsFor('positionsOpen')} style={{ width: 70 }}>Weight</SortableTh>
-                        {positionsCurrency && <SortableTh col="investedConverted" className="max-md:hidden" {...sortPropsFor('positionsOpen')}>Invested {posCcyLabel}</SortableTh>}
-                        {positionsCurrency && <SortableTh col="currentConverted" className="max-md:hidden" {...sortPropsFor('positionsOpen')}>Current {posCcyLabel}</SortableTh>}
-                        {positionsCurrency && <SortableTh col="pnlConverted" className="max-md:hidden" {...sortPropsFor('positionsOpen')}>PnL {posCcyLabel}</SortableTh>}
+                        <SortableTh col="timeHeld" {...sortPropsFor('positionsOpen')}>Time Held</SortableTh>
+                        <SortableTh col="avgBuy" {...sortPropsFor('positionsOpen')}>Avg Buy</SortableTh>
+                        <SortableTh col="price" {...sortPropsFor('positionsOpen')}>Price</SortableTh>
+                        <SortableTh col="pnlPct" {...sortPropsFor('positionsOpen')}>PnL %</SortableTh>
+                        <SortableTh col="qty" {...sortPropsFor('positionsOpen')}>Qty</SortableTh>
+                        <SortableTh col="invested" {...sortPropsFor('positionsOpen')}>Total Invested</SortableTh>
+                        <SortableTh col="currentValue" {...sortPropsFor('positionsOpen')}>Current Value</SortableTh>
+                        <SortableTh col="pnl" {...sortPropsFor('positionsOpen')}>Total PnL</SortableTh>
+                        <SortableTh col="xirr" {...sortPropsFor('positionsOpen')} title={XIRR_HINT}>XIRR</SortableTh>
+                        <SortableTh col="weight" {...sortPropsFor('positionsOpen')} style={{ width: 70 }}>Weight</SortableTh>
+                        {positionsCurrency && <SortableTh col="investedConverted" {...sortPropsFor('positionsOpen')}>Invested {posCcyLabel}</SortableTh>}
+                        {positionsCurrency && <SortableTh col="currentConverted" {...sortPropsFor('positionsOpen')}>Current {posCcyLabel}</SortableTh>}
+                        {positionsCurrency && <SortableTh col="pnlConverted" {...sortPropsFor('positionsOpen')}>PnL {posCcyLabel}</SortableTh>}
                       </tr>
                     </thead>
                     <tbody>
@@ -2464,33 +2450,24 @@ export default function PositionsTab({
                         >
                           <td className="py-2 px-2 text-gray-700">
                             {row.name}
-                            <div className="hidden max-md:block text-[10px] text-gray-400 font-mono">{row.timeHeldYears.toFixed(1)}y</div>
                           </td>
-                          {/* Phones only: Value, PnL %, Weight (see the header) */}
-                          <td className="hidden max-md:table-cell text-right py-2 px-2 font-mono">
-                            {(positionsCurrency ? row.currentValueConverted : row.currentValue).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
-                          </td>
-                          <td className={`hidden max-md:table-cell text-right py-2 px-2 font-mono font-medium ${row.totalPnLPct >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                          <td className="text-right py-2 px-2 font-mono" title={`First Buy: ${row.firstBuyDate}\nLast Valuation: ${row.lastValuation}`}>{row.timeHeldYears.toFixed(1)}y</td>
+                          <td className="text-right py-2 px-2 font-mono">{formatPrice(row.avgBuyPrice)}</td>
+                          <td className="text-right py-2 px-2 font-mono">{formatPrice(row.currentPrice)}</td>
+                          <td className={`text-right py-2 px-2 font-mono font-medium ${row.totalPnLPct >= 0 ? 'text-green-600' : 'text-red-600'}`}>
                             {row.totalPnLPct >= 0 ? '+' : ''}{row.totalPnLPct.toFixed(1)}%
                           </td>
-                          <td className="hidden max-md:table-cell text-right py-2 px-2 font-mono">{row._weight.toFixed(1)}%</td>
-                          <td className="text-right py-2 px-2 font-mono max-md:hidden" title={`First Buy: ${row.firstBuyDate}\nLast Valuation: ${row.lastValuation}`}>{row.timeHeldYears.toFixed(1)}y</td>
-                          <td className="text-right py-2 px-2 font-mono max-md:hidden">{formatPrice(row.avgBuyPrice)}</td>
-                          <td className="text-right py-2 px-2 font-mono max-md:hidden">{formatPrice(row.currentPrice)}</td>
-                          <td className={`text-right py-2 px-2 font-mono font-medium max-md:hidden ${row.totalPnLPct >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                            {row.totalPnLPct >= 0 ? '+' : ''}{row.totalPnLPct.toFixed(1)}%
-                          </td>
-                          <td className="text-right py-2 px-2 font-mono max-md:hidden">{row.totalShares.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}</td>
-                          <td className="text-right py-2 px-2 font-mono max-md:hidden">{row.totalInvested.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</td>
-                          <td className="text-right py-2 px-2 font-mono max-md:hidden">{row.currentValue.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</td>
-                          <td className={`text-right py-2 px-2 font-mono font-medium max-md:hidden ${row.totalPnL >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                          <td className="text-right py-2 px-2 font-mono">{row.totalShares.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}</td>
+                          <td className="text-right py-2 px-2 font-mono">{row.totalInvested.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</td>
+                          <td className="text-right py-2 px-2 font-mono">{row.currentValue.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</td>
+                          <td className={`text-right py-2 px-2 font-mono font-medium ${row.totalPnL >= 0 ? 'text-green-600' : 'text-red-600'}`}>
                             {row.totalPnL >= 0 ? '+' : ''}{row.totalPnL.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
                           </td>
-                          <td className={`text-right py-2 px-2 font-mono font-medium max-md:hidden ${(row.xirr ?? 0) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                          <td className={`text-right py-2 px-2 font-mono font-medium ${(row.xirr ?? 0) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
                             {row.xirr !== null ? `${row.xirr >= 0 ? '+' : ''}${row.xirr.toFixed(1)}%` : 'N/A'}
                           </td>
                           {/* Weight cell with inline bar chart */}
-                          <td className="py-2 px-2 font-mono max-md:hidden" style={{ position: 'relative', overflow: 'hidden' }}>
+                          <td className="py-2 px-2 font-mono" style={{ position: 'relative', overflow: 'hidden' }}>
                             <div style={{
                               position: 'absolute', left: 0, top: 0, bottom: 0,
                               width: `${(row._weight / maxWeight) * 100}%`,
@@ -2501,9 +2478,9 @@ export default function PositionsTab({
                               {row._weight.toFixed(1)}%
                             </span>
                           </td>
-                          {positionsCurrency && <td className="text-right py-2 px-2 font-mono max-md:hidden">{row.investedConverted.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</td>}
-                          {positionsCurrency && <td className="text-right py-2 px-2 font-mono max-md:hidden">{row.currentValueConverted.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</td>}
-                          {positionsCurrency && <td className={`text-right py-2 px-2 font-mono font-medium max-md:hidden ${row.totalPnLConverted >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                          {positionsCurrency && <td className="text-right py-2 px-2 font-mono">{row.investedConverted.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</td>}
+                          {positionsCurrency && <td className="text-right py-2 px-2 font-mono">{row.currentValueConverted.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</td>}
+                          {positionsCurrency && <td className={`text-right py-2 px-2 font-mono font-medium ${row.totalPnLConverted >= 0 ? 'text-green-600' : 'text-red-600'}`}>
                             {row.totalPnLConverted >= 0 ? '+' : ''}{row.totalPnLConverted.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
                           </td>}
                         </tr>
@@ -2519,19 +2496,10 @@ export default function PositionsTab({
                         return (
                           <tr className="border-t-2 border-gray-300 font-semibold bg-gray-100">
                             <td className="py-2 px-2 text-gray-700 font-mono">{filteredOpenData.length} Holdings</td>
-                            {/* Phones: the total value (in the chosen currency; positions in
-                                their own currencies can't be added up) and its return */}
-                            <td className="hidden max-md:table-cell text-right py-2 px-2 font-mono">
-                              {positionsCurrency ? totalCurrentCcy.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 }) : ''}
-                            </td>
-                            <td className={`hidden max-md:table-cell text-right py-2 px-2 font-mono ${totalPnLCcy >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                              {positionsCurrency && totalInvestedCcy > 0 ? `${totalPnLCcy >= 0 ? '+' : ''}${((totalPnLCcy / totalInvestedCcy) * 100).toFixed(1)}%` : ''}
-                            </td>
-                            <td className="hidden max-md:table-cell text-right py-2 px-2 font-mono">100%</td>
-                            <td colSpan={10} className="max-md:hidden"></td>
-                            {positionsCurrency && <td className="text-right py-2 px-2 font-mono max-md:hidden">{totalInvestedCcy.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</td>}
-                            {positionsCurrency && <td className="text-right py-2 px-2 font-mono max-md:hidden">{totalCurrentCcy.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</td>}
-                            {positionsCurrency && <td className={`text-right py-2 px-2 font-mono max-md:hidden ${totalPnLCcy >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                            <td colSpan={10}></td>
+                            {positionsCurrency && <td className="text-right py-2 px-2 font-mono">{totalInvestedCcy.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</td>}
+                            {positionsCurrency && <td className="text-right py-2 px-2 font-mono">{totalCurrentCcy.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</td>}
+                            {positionsCurrency && <td className={`text-right py-2 px-2 font-mono ${totalPnLCcy >= 0 ? 'text-green-600' : 'text-red-600'}`}>
                               {totalPnLCcy >= 0 ? '+' : ''}{totalPnLCcy.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
                             </td>}
                           </tr>
@@ -2540,6 +2508,7 @@ export default function PositionsTab({
                     </tfoot>
                   </table>
                 </div>
+                </PhoneTable>
               </div>
             )}
 
@@ -2573,21 +2542,21 @@ export default function PositionsTab({
                   <p className="text-xs text-gray-500 py-2">No closed positions match the filters above.</p>
                 )}
                 {filteredClosedData.length > 0 && (
+                <PhoneTable main="Total PnL" sub={[['Time Held', 'held '], ['Last Sale', 'sold ']]} side={['XIRR', 'XIRR ']}
+                  link="Open chart and transactions">
                 <div className="overflow-x-auto">
                   <table className="w-full text-xs border-collapse">
                     <thead>
                       <tr className="border-b border-gray-200">
                         <SortableTh col="name" align="left" numeric={false} {...sortPropsFor('positionsClosed')}>Asset Name</SortableTh>
-                        {/* Phones: Invested, PnL (with its % under it) and XIRR after the
-                            name, time held under the name; the rest is "max-md:hidden" */}
-                        <SortableTh col="numTransactions" className="max-md:hidden" {...sortPropsFor('positionsClosed')}># Txns</SortableTh>
-                        <SortableTh col="firstBuyDate" className="max-md:hidden" numeric={false} {...sortPropsFor('positionsClosed')}>First Buy</SortableTh>
-                        <SortableTh col="lastSaleDate" className="max-md:hidden" numeric={false} {...sortPropsFor('positionsClosed')}>Last Sale</SortableTh>
-                        <SortableTh col="timeHeld" className="max-md:hidden" {...sortPropsFor('positionsClosed')}>Time Held</SortableTh>
+                        <SortableTh col="numTransactions" {...sortPropsFor('positionsClosed')}># Txns</SortableTh>
+                        <SortableTh col="firstBuyDate" numeric={false} {...sortPropsFor('positionsClosed')}>First Buy</SortableTh>
+                        <SortableTh col="lastSaleDate" numeric={false} {...sortPropsFor('positionsClosed')}>Last Sale</SortableTh>
+                        <SortableTh col="timeHeld" {...sortPropsFor('positionsClosed')}>Time Held</SortableTh>
                         <SortableTh col="invested" {...sortPropsFor('positionsClosed')}>Total Invested</SortableTh>
-                        <SortableTh col="finalValue" className="max-md:hidden" {...sortPropsFor('positionsClosed')}>Total Final Value</SortableTh>
+                        <SortableTh col="finalValue" {...sortPropsFor('positionsClosed')}>Total Final Value</SortableTh>
                         <SortableTh col="pnl" {...sortPropsFor('positionsClosed')}>Total PnL</SortableTh>
-                        <SortableTh col="pnlPct" className="max-md:hidden" {...sortPropsFor('positionsClosed')}>PnL %</SortableTh>
+                        <SortableTh col="pnlPct" {...sortPropsFor('positionsClosed')}>PnL %</SortableTh>
                         <SortableTh col="xirr" {...sortPropsFor('positionsClosed')} title={XIRR_HINT}>XIRR</SortableTh>
                       </tr>
                     </thead>
@@ -2627,19 +2596,17 @@ export default function PositionsTab({
                         >
                           <td className="py-2 px-2 text-gray-700">
                             {row.name}
-                            <div className="hidden max-md:block text-[10px] text-gray-400 font-mono">{row.timeHeldYears.toFixed(1)}y</div>
                           </td>
-                          <td className="text-right py-2 px-2 max-md:hidden">{row.numTransactions}</td>
-                          <td className="text-right py-2 px-2 font-mono max-md:hidden">{row.firstBuyDate}</td>
-                          <td className="text-right py-2 px-2 font-mono max-md:hidden">{row.lastSaleDate}</td>
-                          <td className="text-right py-2 px-2 font-mono max-md:hidden">{row.timeHeldYears.toFixed(1)}y</td>
+                          <td className="text-right py-2 px-2">{row.numTransactions}</td>
+                          <td className="text-right py-2 px-2 font-mono">{row.firstBuyDate}</td>
+                          <td className="text-right py-2 px-2 font-mono">{row.lastSaleDate}</td>
+                          <td className="text-right py-2 px-2 font-mono">{row.timeHeldYears.toFixed(1)}y</td>
                           <td className="text-right py-2 px-2 font-mono">{row.totalInvested.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</td>
-                          <td className="text-right py-2 px-2 font-mono max-md:hidden">{row.totalFinalValue.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</td>
+                          <td className="text-right py-2 px-2 font-mono">{row.totalFinalValue.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</td>
                           <td className={`text-right py-2 px-2 font-mono font-medium ${row.totalPnL >= 0 ? 'text-green-600' : 'text-red-600'}`}>
                             {row.totalPnL >= 0 ? '+' : ''}{row.totalPnL.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
-                            <div className="hidden max-md:block text-[10px] opacity-80">{row.totalPnLPct >= 0 ? '+' : ''}{row.totalPnLPct.toFixed(1)}%</div>
                           </td>
-                          <td className={`text-right py-2 px-2 font-mono font-medium max-md:hidden ${row.totalPnLPct >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                          <td className={`text-right py-2 px-2 font-mono font-medium ${row.totalPnLPct >= 0 ? 'text-green-600' : 'text-red-600'}`}>
                             {row.totalPnLPct >= 0 ? '+' : ''}{row.totalPnLPct.toFixed(1)}%
                           </td>
                           <td className={`text-right py-2 px-2 font-mono font-medium ${(row.xirr ?? 0) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
@@ -2650,10 +2617,14 @@ export default function PositionsTab({
                     </tbody>
                   </table>
                 </div>
+                </PhoneTable>
                 )}
               </div>
             )}
-            <p className="text-xs text-gray-400 mt-3">Click a row to see detailed transactions, chart, and statistics.</p>
+            <p className="text-xs text-gray-400 mt-3">
+              <span className="max-md:hidden">Click a row to see detailed transactions, chart, and statistics.</span>
+              <span className="md:hidden">Tap a row for more figures, and from there its chart and transactions.</span>
+            </p>
           </>
         );
       })()}
@@ -2769,6 +2740,8 @@ export default function PositionsTab({
                   </span>
                 )}
               </h4>
+              <PhoneTable main="Net" sub={[['In', 'in '], ['Out', 'out ']]} side={['# Movements', '', ' movements']}
+                link="List the movements" linkOn="Hide the movements">
               <div className="overflow-x-auto">
                 <table className="w-full text-xs border-collapse">
                   <thead>
@@ -2821,6 +2794,7 @@ export default function PositionsTab({
                   </tfoot>
                 </table>
               </div>
+              </PhoneTable>
 
               {/* --- Drill-down: every movement in the clicked category --- */}
               {/* Lives inside the same card as the breakdown it expands, so the link
@@ -2933,6 +2907,7 @@ export default function PositionsTab({
                       </div>
                     )}
 
+                    <PhoneTable main={['In', 'Out']} sub={[showAsset ? 'Asset' : 'Counterparty']} page={15}>
                     <div className="overflow-x-auto max-h-[420px] overflow-y-auto">
                       <table className="w-full text-xs border-collapse">
                         <thead className="sticky top-0">
@@ -2993,6 +2968,7 @@ export default function PositionsTab({
                         </tfoot>
                       </table>
                     </div>
+                    </PhoneTable>
                   </div>
                 );
               })()}
@@ -3028,6 +3004,7 @@ export default function PositionsTab({
                 Statement
                 <span className="font-normal text-gray-500"> (newest first — {movements.length} movements in {cashRow.currency})</span>
               </h4>
+              <PhoneTable main={['In', 'Out']} sub={['Type', 'Details']} side={['Balance', 'balance ']} page={15}>
               <div className="overflow-x-auto max-h-[600px] overflow-y-auto">
                 <table className="w-full text-xs border-collapse">
                   <thead className="sticky top-0">
@@ -3072,6 +3049,7 @@ export default function PositionsTab({
                   </tbody>
                 </table>
               </div>
+              </PhoneTable>
             </div>
           </>
         );
@@ -3215,6 +3193,7 @@ export default function PositionsTab({
                   {' '}(current price of {formatPrice(currentPrice)} as of {todayStr})
                 </span>
               </h4>
+              <PhoneTable name="Inv Date" main={['Current Value', 'Cum. Div']} sub={['Type', ['Shares', '', ' shares']]} side="Return %">
               <div className="overflow-x-auto">
                 <table className="w-full text-xs border-collapse">
                   <thead>
@@ -3420,6 +3399,7 @@ export default function PositionsTab({
                   })()}
                 </table>
               </div>
+              </PhoneTable>
             </div>
 
             {/* --- Price History Chart --- */}
@@ -3723,7 +3703,7 @@ export default function PositionsTab({
                   {/* Only real closed trades earn this caption. A fee row has no outline
                       either, but it isn't a closed trade. */}
                   {tradeEvents.some(e => e.type !== 'fee' && !e.stillHeld) && (
-                    <div className="mt-2 flex items-center gap-2 text-xs text-gray-500 px-2">
+                    <div className="mt-2 flex items-center gap-2 text-xs text-gray-500 px-2 max-md:hidden">
                       <span className="inline-block w-4 h-3 bg-green-50 border border-black"></span>
                       <span>Outlined rows are shares you still hold; the rest are closed trades in this asset.</span>
                     </div>
@@ -3998,6 +3978,7 @@ export default function PositionsTab({
             {/* --- Transaction Table --- */}
             <div className="bg-white p-4 rounded-lg shadow mb-4">
               <h4 className="text-sm font-semibold text-gray-700 mb-3">Transactions</h4>
+              <PhoneTable name="Inv Date" main="Total Return" sub={[['Div Date', 'sold '], ['Shares', '', ' shares']]} side="Return %">
               <div className="overflow-x-auto">
                 <table className="w-full text-xs border-collapse">
                   <thead>
@@ -4191,6 +4172,7 @@ export default function PositionsTab({
                   })()}
                 </table>
               </div>
+              </PhoneTable>
             </div>
 
             {/* --- Performance Chart --- */}

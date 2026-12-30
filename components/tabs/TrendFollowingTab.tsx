@@ -12,6 +12,7 @@ import React, { useEffect, useMemo } from 'react';
 import { ComposedChart, BarChart, Bar, LabelList, Area, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ReferenceDot } from 'recharts';
 import type { AssetRow, AssetLookup } from '@/lib/fetchData';
 import type { DateRange } from '@/lib/backtest';
+import PhoneTable, { PHONE_MONTHS } from '@/components/PhoneTable';
 import { trendFollowingAnalysis, calculateTrendMonthlyReturns, getTrendAnnualReturnsChartData } from '@/lib/trend';
 import {
   CHART_PALETTE, GAIN, LOSS, LOSS_AREA, SMA_COLOR, TREND_COLOR, FIELD, PINNED_FILTERS,
@@ -543,6 +544,7 @@ export default function TrendFollowingTab({
                       {/* Monthly Returns Table - Buy & Hold */}
                       <div className="bg-white rounded-lg mb-4 overflow-x-auto">
                         <h4 className="text-md font-semibold text-blue-600 mb-2">Returns - Buy & Hold</h4>
+                        <PhoneTable main="FY" tiles={PHONE_MONTHS} strip oneLine scale={10}>
                         <table className="w-full text-xs">
                           <thead>
                             <tr className="border-b-2 border-gray-200">
@@ -588,11 +590,13 @@ export default function TrendFollowingTab({
                             ))}
                           </tbody>
                         </table>
+                        </PhoneTable>
                       </div>
 
                       {/* Monthly Returns Table - Trend Following */}
                       <div className="bg-white rounded-lg mb-4 overflow-x-auto">
                         <h4 className="text-md font-semibold text-green-600 mb-2">Returns - Trend Following</h4>
+                        <PhoneTable main="FY" tiles={PHONE_MONTHS} strip oneLine scale={10}>
                         <table className="w-full text-xs">
                           <thead>
                             <tr className="border-b-2 border-gray-200">
@@ -638,6 +642,7 @@ export default function TrendFollowingTab({
                             ))}
                           </tbody>
                         </table>
+                        </PhoneTable>
                       </div>
                     </>
                   );

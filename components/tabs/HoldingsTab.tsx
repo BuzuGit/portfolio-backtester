@@ -11,6 +11,7 @@ import { isAnnualisable } from '@/lib/stats';
 import { colourCap } from '@/lib/markets';
 import { HOLDINGS_CURRENCIES, HOLDINGS_MIX_ABBR, type HoldingRow, type HoldingsCurrency, type HoldingsModel } from '@/lib/holdings';
 import { PhoneChoice } from '@/components/PhoneSheet';
+import PhoneTable from '@/components/PhoneTable';
 import {
   ASSET_CLASS_COLORS, GAIN, LOSS, PINNED_FILTERS, SEG, formatPrice, heatTextOn, readableTextOn, returnHeatColor, segBtn,
 } from '@/components/ui';
@@ -314,8 +315,10 @@ export default function HoldingsTab({
               </div>
             </div>
 
-            {/* Phones: names stay put on the left while the figures swipe ("phone-pin-first") */}
-            <div className="overflow-x-auto phone-pin-first">
+            {/* Phones: a two-line list, the other figures behind a tap (components/PhoneTable.tsx) */}
+            <PhoneTable main="Value" sub={['Weight', ['Held', 'held ']]} side="Return %"
+              link="Open in Positions" groupRight={['Value', 'Weight']} groupColor={n => ASSET_CLASS_COLORS[n]}>
+            <div className="overflow-x-auto">
               <table className="w-full text-sm border-collapse">
                 <tbody>
                   {h.sections.map((s, si) => (
@@ -470,6 +473,7 @@ export default function HoldingsTab({
                 </tbody>
               </table>
             </div>
+            </PhoneTable>
 
             <p className="text-[11px] text-gray-500 mt-3">
               Shares still held, as in Positions › Open Positions (oldest shares sold first); gains on shares already sold are in Closed Positions ·
@@ -481,8 +485,9 @@ export default function HoldingsTab({
               total return = value + dividends &amp; interest − invested · XIRR = money-weighted return per year in {native ? 'the row’s currency' : ccy},
               or the plain total return when held less than a year ·
               Curr DD = profit given back since the best month-end of the holding&apos;s profit/loss line (value + dividends − money put in, as charted on the Positions tab) ·
-              weight = share of everything held, cash included · price in the asset&apos;s own currency, red if below last month-end ·
-              click a name to open it in the Positions tab
+              weight = share of everything held, cash included · price in the asset&apos;s own currency, red if below last month-end ·{' '}
+              <span className="max-md:hidden">click a name to open it in the Positions tab</span>
+              <span className="md:hidden">tap a row for its details</span>
             </p>
           </>
         )}
