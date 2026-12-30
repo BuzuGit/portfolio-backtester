@@ -93,6 +93,7 @@ const elements = (n: React.ReactNode, type?: string) =>
 const contains = (n: React.ReactNode, types: string[]): boolean =>
   elements(n).some(({ node }) => types.includes(node.type as string) || contains(node.props.children, types));
 
+const LEFT_GAP = /(^|\s)m[lx]-/;
 // What a cell says, as text. Pieces drawn apart (a value and its small "PLN") get a space between them.
 const textOf = (n: React.ReactNode): string => {
   let out = '', afterElement = false;
@@ -100,7 +101,8 @@ const textOf = (n: React.ReactNode): string => {
     const el = isElement(node);
     if (el && node.type === 'sup') continue; // "5Y" with a raised "c": a footnote mark, not the name
     const t = el ? textOf(node.props.children) : String(node);
-    const apart = (el && node.type === 'div') || ((el || afterElement) && /[\d%]$/.test(out) && /^[A-Za-z(]/.test(t));
+    // (a left margin is how a table sets a small remark apart from the words before it)
+    const apart = (el && (node.type === 'div' || LEFT_GAP.test(node.props.className ?? ''))) || ((el || afterElement) && /[\d%]$/.test(out) && /^[A-Za-z(]/.test(t));
     out += (out && t && apart ? ' ' : '') + t;
     afterElement = el;
   }
@@ -236,6 +238,18 @@ const readTable = (table: AnyElement, spec: PhoneTableSpec): Group[] => {
       else last = row;
       group().items.push(row);
     }
+  }
+  // A Total written after the last section belongs to the whole table, not to that section: it gets
+  // a nameless group of its own, so folding the section doesn't hide it
+  const end = groups[groups.length - 1];
+  if (end?.name) {
+    const totals: Row[] = [];
+    for (;;) {
+      const item = end.items[end.items.length - 1];
+      if (!item || !('cells' in item) || !item.total || item === end.subtotal) break;
+      totals.unshift(item); end.items.pop();
+    }
+    if (totals.length) groups.push({ key: 'total', name: '', heads: end.heads, items: totals });
   }
   return groups;
 };

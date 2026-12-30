@@ -953,7 +953,8 @@ const PortfolioBacktester = () => {
    * Desktop waits for the first download, then shows it (it keeps no saved copy).
    * On both, a refresh that fails leaves the data already on screen in place.
    */
-  const loadDataFromSheet = async () => {
+  // (`auto === true`: the app is retrying by itself, see BACK ONLINE below. Buttons pass a click here.)
+  const loadDataFromSheet = async (auto?: unknown) => {
     setIsLoading(true);
     setLoadingMessage('Fetching data from Google Sheets...');
 
@@ -986,9 +987,11 @@ const PortfolioBacktester = () => {
     try {
       const parsed = await freshRequest;
       const { data, assets, edo: fetchedEdo } = parsed;
-      // Swapping the saved copy for fresh data of the SAME assets: keep the selections as they are
-      const sameAssets = savedShown !== null
-        && savedShown.data.lookup.map(a => a.ticker).join('|') === parsed.lookup.map(a => a.ticker).join('|');
+      // Swapping the data on screen (the saved copy, or on an automatic retry whatever is shown)
+      // for fresh data of the SAME assets: keep the selections as they are
+      const shownLookup = savedShown?.data.lookup ?? (auto === true ? assetLookup : null);
+      const sameAssets = shownLookup !== null
+        && shownLookup.map(a => a.ticker).join('|') === parsed.lookup.map(a => a.ticker).join('|');
       applySheetData(parsed, !sameAssets);
 
       // A failed EDO tab is not fatal, but it must not be silent: it also takes away the price of
@@ -1003,9 +1006,9 @@ const PortfolioBacktester = () => {
       // back by itself once the device is online again (see the effect below). Phones and desktop.
       // "No signal" = the device says it's offline, or the sheet never answered at all (lib/fetchData.ts
       // gives up with a SheetUnreachableError whose noAnswer is true, e.g. Wi-Fi connected but no
-      // internet); anything else, e.g. Google answering with a server fault, is an error.
-      const offline = !navigator.onLine || error instanceof TypeError
-        || (error instanceof SheetUnreachableError && error.noAnswer);
+      // internet); anything else, e.g. Google answering with a server fault, or the app tripping
+      // over something unexpected in the sheet, is an error.
+      const offline = !navigator.onLine || (error instanceof SheetUnreachableError && error.noAnswer);
       if (savedShown) {
         // Keep the saved copy on screen rather than an empty page, and say plainly it is old
         setLoadingMessage(offline
@@ -1044,6 +1047,8 @@ const PortfolioBacktester = () => {
   // keep seeing the values from the very first render)
   const pullRefreshRef = useRef<() => void>(() => {});
   pullRefreshRef.current = () => { if (!isLoading) loadDataFromSheet(); };
+  const autoRefreshRef = useRef<() => void>(() => {});
+  autoRefreshRef.current = () => { if (!isLoading) loadDataFromSheet(true); };
 
   // PHONE TURNED SIDEWAYS: every chart grows to the screen's height (the ResponsiveContainer
   // stand-in at the top of this file), which moves
@@ -1097,12 +1102,22 @@ const PortfolioBacktester = () => {
 
   // BACK ONLINE = FRESH DATA. While the status line says "Offline", the moment the device gets a
   // connection again the data is fetched by itself, without pulling down or pressing Refresh.
+  // The browser announces that ("online") only if the device itself had lost its connection. On
+  // Wi-Fi whose internet is down it says nothing, so also try again every 45 seconds, and when you
+  // come back to the page. Never while the page is hidden.
   const offlineRef = useRef(false);
   offlineRef.current = loadingMessage.startsWith('Offline');
   useEffect(() => {
-    const onOnline = () => { if (offlineRef.current) pullRefreshRef.current(); };
+    const onOnline = () => { if (offlineRef.current) autoRefreshRef.current(); };
+    const retry = () => { if (document.visibilityState === 'visible' && navigator.onLine) onOnline(); };
     window.addEventListener('online', onOnline);
-    return () => window.removeEventListener('online', onOnline);
+    document.addEventListener('visibilitychange', retry);
+    const timer = setInterval(retry, 45000);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      document.removeEventListener('visibilitychange', retry);
+      clearInterval(timer);
+    };
   }, []);
   const pullBlockedRef = useRef(false);
   pullBlockedRef.current = navOpen || !isConnected;
