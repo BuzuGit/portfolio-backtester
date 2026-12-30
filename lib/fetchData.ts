@@ -571,7 +571,10 @@ async function sheetTextWithRetry(first: Response | null, url: string, label: st
   let res = first;
   for (let attempt = 1; ; attempt++) {
     if (!res || !res.ok) return '';
-    const text = await res.text();
+    // The connection can also drop halfway through the text: that is "no answer" too
+    const text = await res.text().catch(err => {
+      throw new SheetUnreachableError(`${label} sheet: the connection dropped while reading it (${err})`, true);
+    });
     if (text.trim() !== 'Loading...' || attempt === attempts) return text;
     console.log(`${label} sheet not ready ("Loading..."), retrying (${attempt + 1}/${attempts})...`);
     await new Promise(r => setTimeout(r, 1500 * attempt));
@@ -594,7 +597,7 @@ export async function fetchSheetData(): Promise<ParsedData> {
   // the app loads normally, just without the EDO asset and page. Its "Loading..." retries start
   // right away as well, so their waiting overlaps the slow Daily tab instead of following it.
   const edoTextRequest = fetchSheet(EDO_SHEET_URL, 'EDO').catch(() => null)
-    .then(res => sheetTextWithRetry(res, EDO_SHEET_URL, 'EDO'));
+    .then(res => sheetTextWithRetry(res, EDO_SHEET_URL, 'EDO')).catch(() => '');
   // Fetch all seven sheets in parallel for speed
   const [dataResponse, lookupResponse, yearsResponse, dailyResponse, ledgerResponse] = await Promise.all([
     fetchSheet(DATA_SHEET_URL, 'Price data'),
