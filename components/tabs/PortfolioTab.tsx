@@ -37,7 +37,8 @@ import {
 } from '@/components/charts';
 
 import type { YearlyProfitBreakdown } from '@/lib/profitBreakdown';   // one year's profit split by asset
-import { getProfitBridge } from '@/lib/portfolioYears';   // PLN profit → profit in another currency
+// PLN profit → profit in another currency; the CAGR of the yearly returns
+import { getProfitBridge, yearlyReturnsCagr } from '@/lib/portfolioYears';
 import AllocationHistory, { type AllocView } from '@/components/AllocationHistory';   // asset mix over time
 
 type NavCurrency = 'PLN' | 'USD' | 'SGD' | 'CHF';
@@ -1802,8 +1803,8 @@ export default function PortfolioTab({
           {/* ("phone-bar-labels": smaller bar labels on phones, see globals.css) */}
           <div className="bg-white p-4 rounded-lg shadow mb-4 phone-bar-labels">
             {/* Compute CAGR from annual returns for each selected currency.
-                CAGR = geometric mean = (Π(1 + r_i/100))^(1/N) − 1.
-                Only rows with a valid (finite) return value are included. */}
+                CAGR = (Π(1 + r_i/100))^(1/years) − 1, where the running year counts only for
+                the days it has had so far (yearlyReturnsCagr in lib/portfolioYears). */}
             {(() => {
               const ccyKeys: { key: 'PLN' | 'USD' | 'SGD'; field: 'returnPln' | 'returnUsd' | 'returnSgd'; color: string }[] = [
                 { key: 'PLN', field: 'returnPln', color: CURRENCY_COLORS.PLN },
@@ -1813,10 +1814,8 @@ export default function PortfolioTab({
               const cagrParts = ccyKeys
                 .filter(c => selectedReturnCurrencies.includes(c.key))
                 .map(c => {
-                  const validReturns = yearsData.map(r => r[c.field]).filter(v => typeof v === 'number' && !isNaN(v));
-                  if (validReturns.length === 0) return null;
-                  const product = validReturns.reduce((acc, r) => acc * (1 + r / 100), 1);
-                  const cagr = (Math.pow(product, 1 / validReturns.length) - 1) * 100;
+                  const cagr = yearlyReturnsCagr(yearsData, c.field);
+                  if (cagr === null) return null;
                   const sign = cagr >= 0 ? '+' : '';
                   return { key: c.key, cagr, sign, color: c.color };
                 })

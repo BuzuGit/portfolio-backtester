@@ -5,6 +5,37 @@
 import type { YearsRow } from './fetchData';
 // The ".ts" ending lets Node run this file's tests directly
 import { yearsRowRate } from './yearsRates.ts';
+import { cagrPct } from './stats.ts';
+
+/**
+ * How much of its year a Years-sheet row covers: 1 for a finished year (dated 31 December),
+ * less for the running one, whose date in the sheet is today (1 July = about half).
+ * A row that holds only a year ("2023"), or a date that can't be read, counts as a full year.
+ */
+export const yearCovered = (date: string): number => {
+  const m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(date);
+  if (!m) return 1;
+  const year = Number(m[1]);
+  // Counted from 31 December of the year before (day 0 of January), so 31 December is exactly 1
+  const before = Date.UTC(year, 0, 0), end = Date.UTC(year, 11, 31);
+  const share = (Date.UTC(year, Number(m[2]) - 1, Number(m[3])) - before) / (end - before);
+  return Math.min(1, Math.max(0, share));
+};
+
+/**
+ * The CAGR of the yearly returns in one currency, in percent (the figure beside "Returns by Year").
+ * The years' returns are chained, then spread over the time they really cover. Counting the running
+ * year as a whole one pulled 9.2% down to 8.3% on 1 January 2027, when that year was a day old.
+ * Under a year in total nothing is annualised (the app's rule, in cagrPct). Null with no returns.
+ */
+export const yearlyReturnsCagr = (
+  yearsData: YearsRow[], field: 'returnPln' | 'returnUsd' | 'returnSgd',
+): number | null => {
+  const rows = yearsData.filter(r => typeof r[field] === 'number' && !isNaN(r[field]));
+  if (rows.length === 0) return null;
+  const growth = rows.reduce((acc, r) => acc * (1 + r[field] / 100), 1);
+  return cagrPct(1, growth, rows.reduce((sum, r) => sum + yearCovered(r.date), 0));
+};
 
 /**
  * Per-year portfolio figures in `cur`, computed the VALUE-CONSISTENT way (shared by
